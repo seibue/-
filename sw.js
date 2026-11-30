@@ -1,4 +1,4 @@
-const CACHE_NAME = "jeonjeokmon-shell-20261117-match-card-density";
+const CACHE_NAME = "jeonjeokmon-shell-20261130-card-data";
 const CORE_ASSETS = [
   "/",
   "/index.html",

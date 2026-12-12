@@ -154,6 +154,34 @@ function loadKoreanMeta() {
   }
 }
 
+// 정식 속성값(표준 6종 + 앱몬 8종). 그 외 값은 속성 칸에 잘못 들어온 것으로 본다.
+const VALID_ATTRIBUTES = new Set([
+  "백신종", "데이터종", "바이러스종", "프리", "배리어블종", "불명",
+  "소셜", "게임", "툴", "시스템", "내비", "라이프", "갓", "엔터테인먼트",
+]);
+
+// 한국 공식 '속성' 칸에 유형(렛서형 등)·특징(로얄 나이츠 등)이 섞여 들어오는 경우를 정리한다.
+// - 정식 속성이면 그대로(앱몬 속성 포함). 동의어는 정규화.
+// - 비정상 속성값은 '형'으로 끝나는 토큰만 유형(form)으로 옮기고 속성은 비운다.
+// - 유형(form) 칸은 공식 '유형,특징' 표기를 보존(건드리지 않음).
+function sanitizeAttrForm(attribute, form) {
+  let attr = String(attribute || "").trim();
+  let frm = String(form || "").trim();
+  if (attr === "종족불명") attr = "불명";
+  if (attr === "엔터테인") attr = "엔터테인먼트";
+  if (attr && !VALID_ATTRIBUTES.has(attr)) {
+    const tokens = attr.split(/[/,]/).map((t) => t.trim()).filter(Boolean);
+    const formTokens = tokens.filter((t) => t.endsWith("형"));
+    if (formTokens.length) {
+      const have = new Set(frm.split(/[/,]/).map((t) => t.trim()).filter(Boolean));
+      const add = formTokens.filter((t) => !have.has(t));
+      frm = [...(frm ? [frm] : []), ...add].join(",");
+    }
+    attr = "";
+  }
+  return { attribute: attr, form: frm };
+}
+
 // 속성/유형은 디지몬 종족 고유값(가트몬=항상 성수형 백신종)이라, 미발매(비공식 번역) 세트처럼
 // 한국 공식 데이터가 없는 카드는 같은 이름의 다른 카드에서 값을 채워 넣는다.
 // 이름이 유일한 신규 디지몬은 여전히 비게 되나, 그건 공식 데이터 공개 전까지 불가피.
@@ -223,6 +251,19 @@ async function main() {
 
   const list = [...byNumber.values()];
   backfillMetaByName(list);
+
+  // 속성 칸에 유형/특징이 섞여 들어온 카드를 정리(백필로 번진 것까지 최종 정리).
+  let sanitizedAttr = 0;
+  list.forEach((card) => {
+    const { attribute, form } = sanitizeAttrForm(card.attribute, card.form);
+    if (card.attribute && !attribute) sanitizedAttr += 1;
+    if (attribute) card.attribute = attribute;
+    else delete card.attribute;
+    if (form) card.form = form;
+    else delete card.form;
+  });
+  console.log(`속성 칸 정리: ${sanitizedAttr}장(유형/특징 혼입 제거)`);
+
   if (list.length < MIN_EXPECTED_CARDS) {
     throw new Error(
       `카탈로그 카드 수가 비정상적으로 적습니다(${list.length}). ` +

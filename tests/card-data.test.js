@@ -49,6 +49,23 @@ test("카드 목록을 먼저 채우고 이어서 정발 효과를 채운다", a
   assert.equal(KOREAN_CARD_EFFECTS["BT1-001"].mainEffect, "효과");
 });
 
+test("currentCardName: 예전 이름은 지금 이름으로 바꾸고 직접 적은 이름은 그대로 둔다", async () => {
+  const { cardData, globals } = makeCardData();
+  const { currentCardName } = cardData;
+  globals.DIGIMON_CARD_CATALOG = [
+    { no: "EX13-002", name: "꼬마몬", aka: "치비몬", jp: "チビモン" },
+    { no: "EX13-077", name: "오메가몬: 머시풀 모드", jp: "オメガモン：マーシフルモード" },
+  ];
+  assert.equal(currentCardName("EX13-002", "치비몬"), "치비몬"); // 카드 목록이 오기 전
+
+  await cardData.loadCardData();
+  assert.equal(currentCardName("EX13-002", "치비몬"), "꼬마몬");
+  assert.equal(currentCardName("EX13-002", "チビモン"), "꼬마몬");
+  assert.equal(currentCardName("EX13-077", "오메가몬:머시풀 모드"), "오메가몬: 머시풀 모드");
+  assert.equal(currentCardName("EX13-002", "내 꼬마몬"), "내 꼬마몬");
+  assert.equal(currentCardName("ZZ1-001", "목록에 없는 카드"), "목록에 없는 카드");
+});
+
 test("동시에 여러 번 불러도 파일은 한 번씩만 받는다", async () => {
   const { cardData, requests } = makeCardData();
   await Promise.all([cardData.loadCardData(), cardData.loadCardData()]);

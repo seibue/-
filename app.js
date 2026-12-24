@@ -121,7 +121,7 @@
   } = window.JJM.catalog.createCatalog({ cardTypeLabels });
 
   // 카드 목록과 정발 효과는 첫 화면을 그린 뒤에 도착한다(js/card-data.js). 그때까지 비어 있다.
-  const { CARD_CATALOG, CARD_SETS, KOREAN_CARD_EFFECTS, cardDataStatus, loadCardData, loadDocxTemplate } =
+  const { CARD_CATALOG, CARD_SETS, KOREAN_CARD_EFFECTS, cardDataStatus, currentCardName, loadCardData, loadDocxTemplate } =
     window.JJM.cardData.createCardData({
       APP_VERSION,
       normalizeCatalogCard,
@@ -171,6 +171,7 @@
     todayISO,
     normalizeCardNumber,
     normalizeLevel,
+    currentCardName,
     cardTypeLabels,
     TOURNAMENT_FORMAT_OPTIONS,
     ROUND_STAGE_OPTIONS,
@@ -922,7 +923,7 @@
     });
     const typing = document.activeElement?.matches("input, textarea, select");
     if (state.previewCardNo && state.modal === "deck") renderKeepingDeckScroll();
-    else if (state.previewCardNo || (state.tab === "settings" && !state.modal && !typing)) render();
+    else if (state.previewCardNo || (["decks", "settings"].includes(state.tab) && !state.modal && !typing)) render();
   }
 
   function shownCardCount(scope) {

@@ -20,6 +20,7 @@
       todayISO,
       normalizeCardNumber,
       normalizeLevel,
+      currentCardName,
       cardTypeLabels,
       TOURNAMENT_FORMAT_OPTIONS,
       ROUND_STAGE_OPTIONS,
@@ -140,7 +141,7 @@
           id: card.id || uid("card"),
           cardNumber,
           level: normalizeLevel(card.level || card.lv || ""),
-          name,
+          name: currentCardName(cardNumber, name),
           count: Math.max(1, Math.min(4, Number(card.count) || 1)),
           type: cardTypeLabels[card.type] ? card.type : "digimon",
           // 선택한 일러스트(패럴렐) 접미사. "" = 기본, "_P1"·"_P2"… = 패럴렐

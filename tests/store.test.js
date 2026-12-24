@@ -14,6 +14,7 @@ function makeStore() {
     todayISO: () => "2026-06-03",
     normalizeCardNumber: (v) => String(v || "").replace(/[^a-z0-9-]/gi, "").toUpperCase(),
     normalizeLevel: (v) => String(v || "").replace(/\D/g, "").slice(0, 1),
+    currentCardName: (number, name) => (number === "EX13-002" && name === "치비몬" ? "꼬마몬" : name),
     cardTypeLabels: { digimon: "디지몬", option: "옵션", tamer: "테이머", digiEgg: "디지타마", other: "기타" },
     TOURNAMENT_FORMAT_OPTIONS: [["mixed", "x"], ["swiss", "x"], ["top", "x"]],
     ROUND_STAGE_OPTIONS: [["none", "x"], ["swiss", "x"], ["top", "x"]],
@@ -34,6 +35,14 @@ test("normalizeCards: 같은 번호 합산(상한 4) + 필수값 누락 제외",
   assert.equal(cards.length, 1);
   assert.equal(cards[0].cardNumber, "BT1-001");
   assert.equal(cards[0].count, 4);
+});
+
+test("normalizeCards: 예전 이름으로 저장된 카드는 지금 이름으로 읽는다", () => {
+  const cards = makeStore().normalizeCards([
+    { cardNumber: "EX13-002", name: "치비몬", count: 4, type: "digiEgg" },
+    { cardNumber: "BT1-001", name: "아구몬", count: 1 },
+  ]);
+  assert.deepEqual(cards.map((card) => card.name), ["꼬마몬", "아구몬"]);
 });
 
 test("normalizeCards: 매수 1~4 클램프, 알 수 없는 type은 digimon", () => {

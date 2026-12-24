@@ -71,6 +71,7 @@ DegiLog/
     ├── build-card-catalog-cache.js
     ├── catalog-file.js           # card-catalog.js 읽기/쓰기 (카드 배열 + 제품 이름 두 전역)
     ├── card-sets.js              # 세트 코드별 제품 이름, 번호로 제품을 알 수 없는 카드의 수록 제품
+    ├── official-names.js         # 정발 전 카드 이름을 한국 공식 표기로 맞추는 규칙 (일본어 이름이 같은 정발 카드를 따름)
     ├── card-tags.js              # 속성/유형 태그 결정 규칙 (한국 공식 → 일본 공식 번역)
     ├── jp-tag-dictionary.json    # 일본 공식 속성/유형 용어 → 한국 공식 용어 번역표
     ├── build-korean-card-effects-cache.js
@@ -146,7 +147,7 @@ const { addDraftCard, deckReadiness } = window.JJM.deck.createDeck({ state, getD
 | `format` | 함수 직접 | uid, escapeHTML, formatDate, resultLabel, normalizeGameStats, finalizeRecordStats, topCutLabels … |
 | `lookups` | `createLookups` | getDeck, deckName, getTournament, tournamentMatches, roundText, suggestedRoundLabel, suggestedTeamPosition … (15종) |
 | `catalog` | `createCatalog` | normalizeCardNumber, normalizeLevel, normalizeCatalogCard |
-| `card-data` | `createCardData` | CARD_CATALOG·CARD_SETS·KOREAN_CARD_EFFECTS(처음엔 비어 있고 도착하면 **그 안을 채움**), cardDataStatus()("loading"/"ready"/"failed"), loadCardData()(기다리기·재시도 겸용), loadDocxTemplate() |
+| `card-data` | `createCardData` | CARD_CATALOG·CARD_SETS·KOREAN_CARD_EFFECTS(처음엔 비어 있고 도착하면 **그 안을 채움**), cardDataStatus()("loading"/"ready"/"failed"), currentCardName(번호, 저장된 이름)(예전 이름이면 지금 이름), loadCardData()(기다리기·재시도 겸용), loadDocxTemplate() |
 | `card-search` | `createCardSearch` + 순수 3종(createDefaultCardFilters, toggleFilterValue, activeFilterCount) | searchCards({ query, filters }), setLabel, 선택지 4종(formOptions, setGroups, costOptions, dpOptions), resetSearchCache(데이터 도착 시) |
 | `views-card-filters` | `createCardFilterViews` | renderCardFilterPanel({ scope: "home" \| "deck", … }) — 이벤트용 data-속성 이름이 scope 를 따른다 |
 | `status` | `createStatus` | dataSummary, cardDataSummary, syncTone, cloudStatusText, backupStatusInfo, isAdminUser, deckColorText … (18종, 읽기 전용) |
@@ -261,7 +262,9 @@ GitHub에 올릴 파일: `index.html`, `app.js`, `js/`, `styles.css`, `card-cata
   - 새 세트에 번역표에 없는 용어가 있으면 빌드 로그에 `번역표(...)에 없는 용어`로 찍힘 → `jp-tag-dictionary.json`의 `formUnofficial`에 넣고 다시 빌드.
   - 검색용 값도 함께 넣음: `cost`/`dualCost`(듀얼 카드를 옵션으로 쓸 때)/`dp`(재판에 값이 달라진 카드는 한국 공식과 같은 첫 인쇄 값), `jp`(일본어 이름), `aka`(예전 번역 이름), `set`(번호로 수록 제품을 알 수 없는 LM·SD 계열만). 값이 없으면 필드를 생략.
   - 제품 이름(`DIGIMON_CARD_SETS`)은 한국 공식 → 일본 공식 순으로 읽음. 빌드 로그에 `이름이 없는 세트`가 찍히면 `tools/card-sets.js`의 `MANUAL_NAMES`에 추가하고 다시 빌드.
-  - 한글 이름은 `korean-card-effects.js`에서 번호로 매칭해 채우고, **미발매(일본 선행) 카드는 일본어 이름**으로 남음(한국 정발 후 효과 재크롤 시 자동 한글화).
+  - 한글 이름은 `korean-card-effects.js`에서 번호로 매칭해 채우고, **미발매(일본 선행) 카드는 아래 이름 규칙**을 따름. 짝이 없으면 일본어 이름으로 남고 한국 정발 후 효과를 재크롤하면 한글이 됨.
+  - 이름 규칙(`tools/official-names.js`): 한국 공식에서 받은 이름(`sourceUrl` 있음) → **일본어 이름이 같은 정발 카드의 이름**(チビモン = 꼬마몬, `X抗体`/`ACE`가 붙은 이름 포함) → 비공식 번역(`tools/effect-overrides.json`) → 일본어. 번역은 `aka`로 남아 검색된다. 일본어 표기만 같은 다른 디지몬(カリスモン: 칼리스몬, 어플몬 카리스몬)은 번역에 적은 공식 이름을 따른다. 비공식 번역 문구의 「」 안 이름도 공식 이름으로 적을 것(`tests/official-names.test.js`가 잡음).
+  - 덱에는 저장할 때의 이름이 남으므로 `normalizeCards`(store.js)가 `currentCardName`으로 지금 이름을 읽는다. 카드 목록의 `jp`/`aka`와 같을 때만 바꾸고 사용자가 적은 이름은 그대로 둔다.
   - `img`는 빈 값으로 두어 런타임에 **일본 공식 `digimoncard.com/images/cardlist/card/{번호}.png`** 를 쓰게 함(`remoteCardImageUrls`). 패럴렐(다른 일러)은 `_P1.._Pn`. 카드 이미지 소스는 일본 공식으로 통일됨(images.digimoncard.io 의존 제거).
   - 빌드 순서 의존: **효과 → 카탈로그**(카탈로그가 한글 이름을 효과 파일에서 읽음). `update-card-data.js`가 이 순서로 실행.
   - 안전장치: 파싱 카드 수가 4000 미만이면 빌더가 **중단**(빈/반토막 카탈로그 덮어쓰기 방지).

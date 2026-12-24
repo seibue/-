@@ -26,25 +26,36 @@
     });
   }
 
+  const letters = (name) => String(name || "").replace(/[^\p{L}\p{N}]/gu, "");
+
   function createCardData(deps) {
     const { APP_VERSION, normalizeCatalogCard, onChange, onError, loadScript = appendScript, globals = window } = deps;
 
     const CARD_CATALOG = [];
     const CARD_SETS = {};
     const KOREAN_CARD_EFFECTS = {};
+    const cardByNumber = new Map();
     let status = "loading"; // loading | ready | failed
     let pending = null;
 
     // 같은 번호의 다른 일러스트는 덱 구성에 필요 없어서 번호마다 처음 나온 카드만 쓴다.
     function fillCatalog(cards) {
-      const seen = new Set();
       cards.forEach((card, index) => {
         const normalized = normalizeCatalogCard(card, index);
-        if (!normalized.no || !normalized.name || seen.has(normalized.no)) return;
-        seen.add(normalized.no);
+        if (!normalized.no || !normalized.name || cardByNumber.has(normalized.no)) return;
+        cardByNumber.set(normalized.no, normalized);
         CARD_CATALOG.push(normalized);
       });
       Object.assign(CARD_SETS, globals.DIGIMON_CARD_SETS);
+    }
+
+    // 덱에는 저장할 때의 카드 이름이 남는다. 그사이 한글 이름이 나오거나 공식 표기로 바뀐 카드는 지금 이름으로 읽는다.
+    // 카드 목록에 적힌 예전 이름과 같을 때만 바꾸므로 사용자가 직접 적은 이름은 그대로다.
+    function currentCardName(number, savedName) {
+      const card = cardByNumber.get(number);
+      if (!card || savedName === card.name) return savedName;
+      const saved = letters(savedName);
+      return [card.name, card.aka, card.jp].some((name) => name && letters(name) === saved) ? card.name : savedName;
     }
 
     // 이름으로 먼저 찾을 수 있게 가벼운 카드 목록부터 받는다.
@@ -99,6 +110,7 @@
       CARD_SETS,
       KOREAN_CARD_EFFECTS,
       cardDataStatus: () => status,
+      currentCardName,
       loadCardData,
       loadDocxTemplate: () => loadGlobal(DOCX_TEMPLATE_SRC, "DECK_RECIPE_DOCX_TEMPLATE"),
     };

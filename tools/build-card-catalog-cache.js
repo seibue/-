@@ -8,7 +8,7 @@ const { writeCatalog } = require("./catalog-file.js");
 // 카드 카탈로그(목록/메타데이터)는 일본 공식 사이트(digimoncard.com)에서 가져온다.
 // - 이유: dgchub 의존 제거 + 공식·완전한 카드 데이터(번호/색/형태/종류/레어도/이미지).
 // - 한글 이름은 한국 공식(korean-card-effects.js, KR 사이트)에서 번호로 매칭해 채우고,
-//   미발매(일본 선행) 카드는 일본어 이름으로 남긴다.
+//   미발매(일본 선행) 카드는 같은 디지몬의 공식 이름을 따른다(official-names.js). 없으면 일본어 이름으로 남는다.
 // - 속성/유형도 한국 공식이 우선이고, 없으면 일본 공식의 그 카드 값을 번역해 쓴다(card-tags.js).
 // - 코스트/DP/일본어 이름/예전 번역 이름/제품 이름은 카드 검색용이다(js/card-search.js).
 // - 효과는 별도(build-korean-card-effects-cache.js)에서 한국 공식으로 받는다.
@@ -17,6 +17,7 @@ const OUTPUT_FILE = path.resolve(process.cwd(), "card-catalog.js");
 const KOREAN_EFFECTS_FILE = path.resolve(process.cwd(), "korean-card-effects.js");
 const KOREAN_LIST_URL = "https://digimoncard.co.kr/index.php?mid=cardlist";
 const EFFECT_OVERRIDES = require("./effect-overrides.json");
+const { createOfficialNames } = require("./official-names.js");
 const TAG_DICTIONARY = require("./jp-tag-dictionary.json");
 const DELAY_MS = 150;
 
@@ -174,6 +175,7 @@ function loadKoreanMeta() {
       const entry = effects[no] || {};
       meta[normalizeCardNumber(no)] = {
         name: String(entry.name || "").trim(),
+        released: Boolean(entry.sourceUrl), // 한국 공식에서 받은 카드. 없으면 이름도 비공식 번역이다.
         attribute: String(entry.attribute || "").trim(),
         form: String(entry.form || "").trim(),
       };
@@ -222,18 +224,21 @@ async function main() {
     await sleep(DELAY_MS);
   }
 
+  const officialName = createOfficialNames(
+    [...byNumber.values()].map(({ no, jpName }) => ({ jpName, officialName: koreanMeta[no]?.released ? koreanMeta[no].name : "" }))
+  );
   const untranslated = new Map();
   let fromJapan = 0;
   const list = [...byNumber.values()].map((card) => {
     const meta = koreanMeta[card.no] || {};
-    if (meta.name) koMatched += 1;
     const tags = resolveCardTags(
       { krAttribute: meta.attribute, krForm: meta.form, jpAttribute: card.jpAttribute, jpForm: card.jpForm },
       TAG_DICTIONARY
     );
     if ((tags.attribute && !meta.attribute) || (tags.form && !meta.form)) fromJapan += 1;
     tags.untranslated.forEach((token) => untranslated.set(token, [...(untranslated.get(token) || []), card.no]));
-    const name = meta.name || card.jpName;
+    const name = (meta.released && meta.name) || officialName(card.jpName, meta.name) || meta.name || card.jpName;
+    if (name !== card.jpName) koMatched += 1;
     const aka = formerName(card.no, name);
     const set = productOfCard(card.no, card.products, productCodes);
     return {

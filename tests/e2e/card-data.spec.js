@@ -107,3 +107,25 @@ test("Word 저장: 양식을 그때 받아 docx 파일을 만든다", async ({ p
   expect(download.suggestedFilename()).toMatch(/덱_레시피_.*\.docx$/);
   expect(fs.readFileSync(await download.path()).subarray(0, 2).toString()).toBe("PK");
 });
+
+test("덱: 예전 이름으로 저장된 카드가 카드 목록이 오면 지금 이름으로 바뀐다", async ({ page }) => {
+  await page.addInitScript(() => {
+    const cards = [
+      { cardNumber: "EX13-002", level: "2", name: "치비몬", type: "digiEgg", count: 4 },
+      { cardNumber: "BT27-001", level: "2", name: "グリモン", type: "digiEgg", count: 1 },
+      { cardNumber: "BT1-010", level: "3", name: "내가 적은 이름", type: "digimon", count: 4 },
+    ];
+    const deck = { id: "d1", name: "이름 확인용 덱", colors: ["blue"], cards };
+    localStorage.setItem("digilog-ko-clone-v1", JSON.stringify({ settings: {}, matchTypes: ["친선전"], decks: [deck], tournaments: [], matches: [] }));
+  });
+  const release = await holdCatalog(page);
+  await page.locator('[data-tab="decks"]').first().click();
+  const deck = page.locator(".deck-card");
+  await expect(deck).toContainText("치비몬");
+
+  release();
+  await expect(deck).toContainText("꼬마몬");
+  await expect(deck).toContainText("구리몬");
+  await expect(deck).toContainText("내가 적은 이름");
+  await expect(deck).not.toContainText(/치비몬|グリモン/);
+});

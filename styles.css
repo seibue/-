@@ -274,7 +274,7 @@ button:disabled {
 .brand-battlelog,
 .brand-win {
   font-family: var(--pixel-font);
-  font-size: 7px;
+  font-size: 10px;
   font-weight: 900;
   line-height: 1;
   white-space: nowrap;
@@ -782,7 +782,7 @@ button:disabled {
   border-radius: 4px;
   color: var(--accent);
   font-family: var(--pixel-font);
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .starter-actions {
@@ -1650,7 +1650,7 @@ button:disabled {
   width: auto;
   min-width: 48px;
   padding: 0 8px;
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 0;
 }
 
@@ -1857,7 +1857,7 @@ button:disabled {
   display: block;
   margin-bottom: 3px;
   color: var(--accent);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
 }
 
@@ -2154,7 +2154,7 @@ button:disabled {
   border-radius: 999px;
   background: rgba(148, 188, 214, 0.14);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .region-chip.active {
   border-color: var(--accent);
@@ -2255,7 +2255,7 @@ button:disabled {
   display: inline-block;
   padding: 0 5px;
   margin-right: 2px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   vertical-align: middle;
   color: #08111f;
@@ -3052,7 +3052,7 @@ button:disabled {
   background: rgba(25, 231, 255, 0.14);
   color: var(--accent);
   font-family: var(--pixel-font);
-  font-size: 9px;
+  font-size: 11px;
   box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.42);
 }
 
@@ -3235,7 +3235,7 @@ button:disabled {
 }
 
 .card-preview-image.has-gallery {
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .card-preview-nav {
@@ -3350,7 +3350,7 @@ button:disabled {
 
 .card-preview-korean dt {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .card-preview-korean dd {
@@ -3381,7 +3381,7 @@ button:disabled {
   border: 1px solid rgba(25, 231, 255, 0.35);
   border-radius: 999px;
   color: var(--accent);
-  font-size: 10px;
+  font-size: 11px;
   font-style: normal;
   padding: 2px 6px;
 }
@@ -3982,8 +3982,7 @@ button:disabled {
   display: grid;
   place-items: center;
   color: var(--muted);
-  font-family: var(--pixel-font);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .catalog-card.in-deck .catalog-image {
@@ -4042,7 +4041,7 @@ button:disabled {
 
 .catalog-info small {
   color: var(--muted);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .catalog-stepper {
@@ -4071,7 +4070,7 @@ button:disabled {
 
 .catalog-step-count small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -4387,9 +4386,8 @@ button:disabled {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 8px;
+  font-size: 11px;
   color: var(--muted);
-  font-family: var(--pixel-font);
 }
 
 /* 수량 뱃지 */
@@ -4545,8 +4543,7 @@ button:disabled {
 
 .deck-row-thumb-empty {
   color: var(--muted);
-  font-family: var(--pixel-font);
-  font-size: 8px;
+  font-size: 11px;
 }
 
 .deck-row-main {
@@ -4717,7 +4714,7 @@ button:disabled {
 .mini-note {
   color: var(--muted);
   font-weight: 800;
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .segmented-option input,
@@ -5084,6 +5081,11 @@ button:disabled {
     font-size: 20px;
   }
 
+  /* 승률을 읽을 수 있는 크기로 보여 주려면 둘 다 넣을 자리가 없다 */
+  .brand-battlelog:not(:only-child) {
+    display: none;
+  }
+
   .auth-controls {
     gap: 4px;
     flex: 0 0 auto;
@@ -5102,7 +5104,7 @@ button:disabled {
     max-width: 112px;
     min-height: 36px;
     padding: 0 8px;
-    font-size: 10px;
+    font-size: 12px;
     line-height: 1.1;
     white-space: nowrap;
   }
@@ -5121,7 +5123,6 @@ button:disabled {
   .tab-button {
     min-width: 0;
     padding: 0 1px;
-    font-size: 10px;
     line-height: 1.2;
     word-break: keep-all;
   }
@@ -5165,7 +5166,6 @@ button:disabled {
   .guide-step > strong {
     width: 26px;
     height: 26px;
-    font-size: 8px;
   }
 
   .settings-title-row {
@@ -5196,7 +5196,7 @@ button:disabled {
     border-top: 3px solid transparent;
     border-right: 1px solid rgba(58, 118, 166, 0.35);
     border-bottom: 0;
-    font-size: 10px;
+    font-size: 12px;
   }
 
   .tab-button.active {
@@ -5601,7 +5601,7 @@ button:disabled {
     border-radius: 4px;
     background: rgba(4, 10, 20, 0.68);
     color: var(--muted);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     padding: 6px 4px;
     text-align: center;
@@ -5725,10 +5725,6 @@ button:disabled {
 
   .catalog-info strong {
     font-size: 12px;
-  }
-
-  .catalog-info small {
-    font-size: 10px;
   }
 
   .catalog-stepper {
@@ -6115,11 +6111,9 @@ button:disabled {
     max-width: 96px;
     min-width: 74px;
     padding: 0 6px;
-    font-size: 9px;
   }
 
   .tab-button {
-    font-size: 9px;
     min-height: 54px;
     padding: 5px 2px;
   }
@@ -6196,7 +6190,7 @@ button:disabled {
     overflow-y: scroll;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
-    touch-action: pan-y;
+    touch-action: pan-y pinch-zoom;
   }
 
   .deck-modal-backdrop .deck-modal-panel {
@@ -6274,10 +6268,14 @@ button:disabled {
 
 /* 모바일 터치 타깃 확보(권장 최소 ~40px) — 데스크톱 밀도는 그대로 둔다 */
 @media (max-width: 540px) {
-  .tournament-round-item .round-item-edit {
+  .tournament-card .tournament-round-item .round-item-edit {
     width: 40px;
     height: 40px;
-    font-size: 15px;
+    font-size: 16px;
+  }
+
+  .control-button.compact {
+    min-height: 40px;
   }
 
   .region-chip {
@@ -6349,4 +6347,19 @@ button:disabled {
   font-size: 13px;
   font-weight: 700;
   color: var(--text);
+}
+
+/* 두 손가락으로 확대한 동안에는 한 손가락으로 화면을 옮길 수 있어야 한다(app.js 가 page-zoomed 를 붙인다) */
+.page-zoomed .card-preview-image.has-gallery,
+.page-zoomed .deck-modal-backdrop {
+  touch-action: auto;
+}
+
+/* 아이폰은 글자가 16px 보다 작은 입력칸을 누르면 화면을 저절로 확대한다 */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
 }

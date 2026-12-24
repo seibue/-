@@ -3006,13 +3006,19 @@
     }
   });
 
+  // 두 손가락으로 확대한 상태인지. 확대한 동안에는 끌기가 화면 이동이어야 하므로 아래 스와이프를 멈춘다.
+  const pageZoomed = () => (window.visualViewport?.scale || 1) > 1.05;
+  window.visualViewport?.addEventListener("resize", () => {
+    document.documentElement.classList.toggle("page-zoomed", pageZoomed());
+  });
+
   // 카드 미리보기: 메인 이미지를 좌우 스와이프해 일러스트(패럴렐)를 넘긴다.
   let previewSwipeStart = null;
   document.addEventListener(
     "touchstart",
     (event) => {
       const imageBox = event.target.closest(".card-preview-image.has-gallery");
-      if (!imageBox || event.touches.length !== 1) {
+      if (!imageBox || event.touches.length !== 1 || pageZoomed()) {
         previewSwipeStart = null;
         return;
       }

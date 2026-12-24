@@ -33,7 +33,7 @@ const CORE_ASSETS = [
   "/app.js",
   "/manifest.webmanifest",
   "/icon.svg",
-  "/icon-d-cardback.png"
+  "/icon-192.png"
 ];
 
 self.addEventListener("install", (event) => {

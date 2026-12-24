@@ -1,12 +1,13 @@
 /**
- * 링크 미리보기 그림(og-image.jpg, 1200x630)을 만든다.
- *
- * 카카오톡, X, 디스코드에 주소를 붙였을 때 나오는 그림이다. 예시 기록을 넣은 실제 앱 화면을
- * 찍어 소개 문구 옆에 붙이므로 화면이 크게 바뀌면 다시 실행한다.
+ * 앱 아이콘 PNG 와 링크 미리보기 그림을 만든다.
  *
  *   npm run images      (Playwright 필요: npm install 후 npm run test:e2e:install)
  *
- * 그림을 새로 만들면 index.html 의 og:image 주소 뒤 ?v= 값도 바꾼다. 메신저가 예전 그림을 오래 기억한다.
+ * - 아이콘: icon.svg 를 크기별로 찍는다.
+ * - og-image.jpg(1200x630): 카카오톡, X, 디스코드에 주소를 붙였을 때 나오는 그림이다. 예시 기록을 넣은
+ *   실제 앱 화면을 찍어 소개 문구 옆에 붙이므로 화면이 크게 바뀌면 다시 실행한다.
+ *
+ * 그림을 새로 만들면 주소 뒤 ?v= 값도 바꾼다(index.html, manifest.webmanifest). 기기와 메신저가 예전 그림을 오래 기억한다.
  */
 const fs = require("fs");
 const path = require("path");
@@ -17,6 +18,13 @@ const ROOT = path.resolve(__dirname, "..");
 const BASE = "http://127.0.0.1:8787/";
 const STORAGE_KEY = "digilog-ko-clone-v1"; // app.js 와 같은 값
 const PHONE = { width: 375, height: 720 };
+
+// maskable 은 기기가 원이나 둥근 사각형으로 잘라 쓰므로, 가운데 80% 안에 들어오게 그림을 줄인다.
+const ICONS = [
+  { file: "icon-192.png", size: 192 },
+  { file: "icon-d-cardback.png", size: 512 },
+  { file: "icon-maskable.png", size: 512, artScale: 0.76 },
+];
 
 async function ensureServer() {
   const alive = () => fetch(BASE).then((response) => response.ok, () => false);
@@ -60,6 +68,24 @@ async function captureTab(browser, tab) {
   const shot = await page.screenshot({ type: "png" });
   await page.close();
   return `data:image/png;base64,${shot.toString("base64")}`;
+}
+
+async function makeIcon(browser, { file, size, artScale }) {
+  const page = await browser.newPage({ viewport: { width: size, height: size } });
+  const svg = fs.readFileSync(path.join(ROOT, "icon.svg"), "utf8");
+  await page.setContent(`<style>body { margin: 0; background: #04070f; } svg { display: block; width: 100vw; }</style>${svg}`);
+  if (artScale) {
+    await page.evaluate((scale) => {
+      const svgElement = document.querySelector("svg");
+      svgElement.querySelector("rect").setAttribute("rx", "0"); // 배경은 끝까지 채운다
+      const art = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      art.setAttribute("transform", `translate(256 256) scale(${scale}) translate(-256 -256)`);
+      art.append(...svgElement.querySelectorAll(":scope > g"));
+      svgElement.append(art);
+    }, artScale);
+  }
+  await page.screenshot({ path: path.join(ROOT, file), type: "png" });
+  await page.close();
 }
 
 async function makeLinkPreview(browser) {
@@ -107,8 +133,10 @@ async function makeLinkPreview(browser) {
   const server = await ensureServer();
   const browser = await chromium.launch();
   try {
-    await makeLinkPreview(browser);
-    console.log("만듦: og-image.jpg");
+    await Promise.all([...ICONS.map((icon) => makeIcon(browser, icon)), makeLinkPreview(browser)]);
+    [...ICONS.map((icon) => icon.file), "og-image.jpg"].forEach((file) => {
+      console.log(`${file} ${Math.round(fs.statSync(path.join(ROOT, file)).size / 1024)}KB`);
+    });
   } finally {
     await browser.close();
     server?.kill();

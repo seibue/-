@@ -82,3 +82,31 @@ test("groupEventsByLocalDate: 날짜별 묶음 + 시간순 정렬", () => {
   const day = map[keys.find((k) => map[k].length === 2)];
   assert.equal(new Date(day[0].startsAt) <= new Date(day[1].startsAt), true);
 });
+
+test("summarizeDay: 같은 종류는 건수로 묶고 드문 대회와 내 일정을 앞에 둔다", () => {
+  const event = (title, personal = false) => ({ title, personal });
+  const day = cal.summarizeDay([
+    event("2612 테이머배틀 1회차"),
+    event("2612 테이머배틀 2회차"),
+    event("에볼루션컵 2026 시즌 5 2회차"),
+    event("팀 연습", true),
+    event("디지몬 카드 게임 월드 챔피언십 26-27 SEASON 2 에어리어 예선"),
+    event("팀 연습", true),
+  ]);
+  assert.deepEqual(
+    day.map(({ name, count }) => [name, count]),
+    [["팀 연습", 1], ["팀 연습", 1], ["에어리어 예선", 1], ["에볼루션컵", 1], ["테이머 배틀", 2]]
+  );
+});
+
+test("summarizeDay: 지금까지 나온 공식 대회 이름을 알맞은 종류로 묶는다", () => {
+  const nameOf = (title) => cal.summarizeDay([{ title }])[0].name;
+  assert.equal(nameOf("디지몬 카드 게임 월드 챔피언십 26-27 KOREA FINAL"), "KOREA FINAL");
+  assert.equal(nameOf("얼티미트컵 (에어리어 예선 사이드 이벤트)"), "얼티미트컵");
+  assert.equal(nameOf("디지몬 카드 게임 월드 챔피언십 26-27 SEASON 1 카드샵 예선 1회차"), "카드샵 예선");
+  assert.equal(nameOf("초! 테이머 배틀 in 부산"), "초! 테이머 배틀");
+  assert.equal(nameOf("TIME STRANGER【BTK-24】발매기념대회 2회차"), "발매 기념 대회");
+  assert.equal(nameOf("레귤레이션 배틀 2608-09 1회차"), "레귤레이션 배틀");
+  assert.equal(nameOf("웰컴테이머즈 교류회 1회차"), "웰컴테이머즈 교류회");
+  assert.equal(nameOf("처음 보는 대회"), "처음 보는 대회");
+});

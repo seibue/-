@@ -144,6 +144,43 @@
     return map;
   }
 
+  // 달력 칸은 좁고 같은 대회가 하루에 스무 건씩 있어서, 대회 이름 대신 종류별 건수를 보여 준다.
+  // 위에 있을수록 드문 대회라 칸에서도 먼저 나온다. [띄어쓰기를 뺀 대회 이름에서 찾을 말, id, 이름, 휴대폰용 짧은 이름]
+  const EVENT_KINDS = [
+    [/koreafinal/i, "final", "KOREA FINAL", "파이널"],
+    [/얼티미트컵/, "ultimate", "얼티미트컵", "얼티밋"],
+    [/에어리어예선/, "final", "에어리어 예선", "예선"],
+    [/초!테이머배틀/, "ultimate", "초! 테이머 배틀", "초!테배"],
+    [/카드샵예선/, "final", "카드샵 예선", "예선"],
+    [/에볼루션컵/, "evolution", "에볼루션컵", "에볼컵"],
+    [/발매기념/, "release", "발매 기념 대회", "발매"],
+    [/레귤레이션배틀/, "regulation", "레귤레이션 배틀", "레귤"],
+    [/교류회/, "welcome", "웰컴테이머즈 교류회", "교류회"],
+    [/테이머배틀/, "tamer", "테이머 배틀", "테이머"],
+  ];
+
+  function eventKind(event) {
+    const title = String(event.title || "대회").trim();
+    if (event.personal) return { id: "personal", name: title, short: title, order: -2 };
+    const order = EVENT_KINDS.findIndex(([pattern]) => pattern.test(title.replace(/\s+/g, "")));
+    if (order < 0) return { id: "other", name: title, short: title, order: -1 };
+    const [, id, name, short] = EVENT_KINDS[order];
+    return { id, name, short, order };
+  }
+
+  // 하루치 일정 → [{ id, name, short, count }]. 내 일정은 묶지 않고 맨 앞에 둔다.
+  function summarizeDay(events) {
+    const groups = new Map();
+    events.forEach((event) => {
+      const kind = eventKind(event);
+      const key = event.personal ? event : kind.name;
+      const group = groups.get(key) || { ...kind, count: 0 };
+      group.count += 1;
+      groups.set(key, group);
+    });
+    return [...groups.values()].sort((a, b) => a.order - b.order);
+  }
+
   const api = {
     DEFAULT_ALARMS,
     toUtcStamp,
@@ -153,6 +190,7 @@
     icsFileName,
     monthMatrix,
     groupEventsByLocalDate,
+    summarizeDay,
   };
 
   if (typeof module !== "undefined" && module.exports) {

@@ -2205,29 +2205,51 @@ button:disabled {
 .calendar-cell.selected { border-color: var(--accent); background: rgba(25, 231, 255, 0.1); }
 .calendar-cell.has-ev .cal-day { color: var(--accent); }
 .calendar-cell .cal-day {
-  font-size: 12px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 13px;
   font-weight: 800;
 }
-.calendar-cell .cal-ev {
-  font-size: 10px;
+.calendar-cell .cal-day small {
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 700;
-  line-height: 1.25;
-  padding: 1px 4px;
+}
+/* 대회 종류마다 --kind 색으로 구분한다 */
+.calendar-cell .cal-ev {
+  --kind: 25, 231, 255;
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 1px 5px;
   border-radius: 3px;
-  background: rgba(25, 231, 255, 0.16);
-  color: #d7f6ff;
-  white-space: nowrap;
+  background: rgba(var(--kind), 0.2);
+  color: #eaf8ff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.calendar-cell .cal-ev.final { --kind: 255, 77, 95; }
+.calendar-cell .cal-ev.ultimate { --kind: 244, 114, 182; }
+.calendar-cell .cal-ev.evolution { --kind: 168, 85, 247; }
+.calendar-cell .cal-ev.release { --kind: 34, 197, 94; }
+.calendar-cell .cal-ev.regulation { --kind: 251, 146, 60; }
+.calendar-cell .cal-ev.welcome,
+.calendar-cell .cal-ev.other { --kind: 148, 188, 214; }
+.calendar-cell .cal-ev.personal { --kind: 255, 210, 31; color: #ffe79a; }
+.calendar-cell .cal-ev > span {
+  min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
 }
-.calendar-cell .cal-ev.personal {
-  background: rgba(255, 210, 31, 0.2);
-  color: #ffe79a;
-}
+.calendar-cell .cal-ev b { font-weight: 900; }
+.calendar-cell .cal-short { display: none; }
 .calendar-cell .cal-more {
-  font-size: 10px;
-  font-weight: 800;
   color: var(--muted);
+  font-size: 11px;
+  font-weight: 800;
 }
 .event-tag {
   display: inline-block;
@@ -2296,9 +2318,23 @@ button:disabled {
   .region-chip {
     flex: 0 0 auto;
   }
-  .calendar-grid { gap: 3px; }
-  .calendar-cell { min-height: 54px; padding: 3px; }
-  .calendar-cell .cal-ev { font-size: 9px; }
+  .calendar-grid { gap: 2px; }
+  .calendar-cell { min-height: 66px; padding: 3px 2px; gap: 2px; }
+  .calendar-cell .cal-day { padding: 0 1px; }
+  .calendar-cell .cal-day small { letter-spacing: -0.4px; }
+  .calendar-cell .cal-ev { justify-content: center; padding: 1px 2px; font-size: 11px; letter-spacing: -0.3px; }
+  .calendar-cell .cal-ev > span { text-overflow: clip; }
+  .calendar-cell .cal-ev .cal-name,
+  .calendar-cell .cal-ev b { display: none; }
+  .calendar-cell .cal-ev .cal-short { display: block; }
+}
+
+/* 아주 좁은 화면에서는 날짜 옆 건수를 넣을 자리가 없다 */
+@media (max-width: 350px) {
+  .calendar-cell .cal-day small { display: none; }
+}
+
+@media (max-width: 540px) {
   .event-row { flex-direction: column; }
 }
 

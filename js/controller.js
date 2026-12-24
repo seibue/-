@@ -447,6 +447,12 @@
           }
           state.calendarMonth = month;
           state.calendarYear = year;
+          state.eventsFailed = false; // 아직 받지 못한 달이면 다시 받아 본다
+          render();
+          return;
+        }
+        if (action === "retry-events") {
+          state.eventsFailed = false;
           render();
           return;
         }

@@ -25,7 +25,7 @@
   } = window.JJM.format;
 
   // 캘린더 엔진(순수): 구글 캘린더 링크 / .ics(알람 포함) / 월간 격자
-  const { googleCalendarUrl, buildIcs, icsFileName, monthMatrix, groupEventsByLocalDate } = window.JJM.calendar;
+  const { googleCalendarUrl, buildIcs, icsFileName, monthMatrix, groupEventsByLocalDate, summarizeDay } = window.JJM.calendar;
 
   const colorMap = {
     red: "#ef4444",
@@ -60,6 +60,8 @@
     digiEgg: 5,
     digiEggReadyMin: 4,
   };
+  // 달력 한 칸에 보여 줄 대회 종류 수. 넘치면 "+N"으로 줄인다.
+  const CALENDAR_CELL_GROUPS = 3;
   // 카드 검색 결과를 한 번에 그리는 개수. "더 보기"를 누를 때마다 그만큼 더 그린다.
   const CARD_RESULT_PAGE = { home: 300, deck: 72 };
   const MATCH_SCORE_OPTIONS = [
@@ -240,7 +242,8 @@
     statsPeriod: "all",
     shareDate: "",
     tournamentEvents: [],
-    eventsLoaded: false,
+    eventsFrom: "", // 공식 일정을 이 시각부터 받아 두었다
+    eventsFailed: false,
     eventRegionFilters: new Set(),
     calendarYear: new Date().getFullYear(),
     calendarMonth: new Date().getMonth(),
@@ -2110,19 +2113,23 @@
       state,
       getData: () => data,
     });
-  async function fetchTournamentEvents() {
+  // from 부터의 공식 일정을 받는다. before 를 주면 그 전까지만 받는다.
+  async function fetchTournamentEvents(from, before = "") {
     const client = cloudClient || (await ensureCloudClient());
     if (!client) return [];
-    // PostgREST는 요청당 최대 1000행만 준다. 대회일정이 1000건을 넘으면
-    // 날짜순 뒤쪽(먼 미래)이 잘려 안 보이므로, .range로 페이지네이션해 전부 가져온다.
+    // PostgREST 는 한 번에 1000행까지만 주므로 나눠 받는다. 시작 시각이 같은 일정이 많아서
+    // id 까지 정렬해야 다음 쪽으로 넘어갈 때 빠지거나 겹치지 않는다.
     const pageSize = 1000;
     const rows = [];
-    for (let from = 0; ; from += pageSize) {
-      const { data: batch, error } = await client
+    for (let offset = 0; ; offset += pageSize) {
+      const query = client
         .from("tournament_events")
         .select("id, title, starts_at, ends_at, location, description")
-        .order("starts_at", { ascending: true })
-        .range(from, from + pageSize - 1);
+        .gte("starts_at", from);
+      const { data: batch, error } = await (before ? query.lt("starts_at", before) : query)
+        .order("starts_at")
+        .order("id")
+        .range(offset, offset + pageSize - 1);
       if (error) throw error;
       const list = batch || [];
       rows.push(...list);
@@ -2138,19 +2145,36 @@
     }));
   }
 
+  // 보고 있는 달력의 첫 칸(지난달 마지막 주가 섞일 수 있다)이 시작하는 시각
+  function calendarStartIso() {
+    const firstDay = monthMatrix(state.calendarYear, state.calendarMonth).weeks[0][0].iso;
+    return new Date(`${firstDay}T00:00:00`).toISOString();
+  }
+
+  function shownMonthLoaded() {
+    return Boolean(state.eventsFrom) && state.eventsFrom <= calendarStartIso();
+  }
+
+  // 지난 일정이 대부분이라 보고 있는 달부터만 받고, 지난달로 넘기면 모자란 만큼 더 받아 이어 붙인다.
   let eventsLoading = false;
   async function loadTournamentEvents(force = false) {
-    if (eventsLoading || (state.eventsLoaded && !force)) return;
+    if (eventsLoading || (shownMonthLoaded() && !force)) return;
     eventsLoading = true;
+    state.eventsFailed = false;
+    const loadedFrom = state.eventsFrom;
+    const from = shownMonthLoaded() ? loadedFrom : calendarStartIso();
     try {
-      state.tournamentEvents = await fetchTournamentEvents();
-      state.eventsLoaded = true;
-      if (state.tab === "events") render();
+      const events = await fetchTournamentEvents(from, force ? "" : loadedFrom);
+      state.tournamentEvents = force ? events : [...events, ...state.tournamentEvents];
+      state.eventsFrom = from;
     } catch (error) {
+      state.eventsFailed = true;
       recordDiagnostic("events-load-failed", error?.message || "Tournament events load failed");
     } finally {
       eventsLoading = false;
     }
+    // 모달이 열려 있으면 입력 중인 내용이 지워지므로 닫을 때 다시 그려지게 둔다.
+    if (state.tab === "events" && !state.modal) render();
   }
 
   async function upsertTournamentEvent(payload) {
@@ -2234,30 +2258,33 @@
     return location.split("·")[0].trim() || "지역 없음";
   }
 
-  function tournamentEventRegionOptions(events = allCalendarEvents()) {
-    const counts = new Map();
-    events.forEach((event) => {
-      const region = eventRegion(event);
-      counts.set(region, (counts.get(region) || 0) + 1);
-    });
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0], "ko"));
-  }
-
   function filteredTournamentEvents() {
     const events = allCalendarEvents();
     if (!state.eventRegionFilters.size) return events;
     return events.filter((event) => state.eventRegionFilters.has(eventRegion(event)));
   }
 
-  function renderEventRegionFilters(events) {
-    const regions = tournamentEventRegionOptions(events);
-    if (!regions.length) return "";
-    const selectedCount = state.eventRegionFilters.size;
+  // 지역마다 보고 있는 달의 일정 수를 붙인다. 고른 지역은 이번 달에 일정이 없어도 풀 수 있게 남긴다.
+  function renderEventRegionFilters() {
+    const selected = state.eventRegionFilters;
+    const selectedCount = selected.size;
+    const month = `${state.calendarYear}-${String(state.calendarMonth + 1).padStart(2, "0")}`;
+    const events = allCalendarEvents().filter((event) => localDateStr(new Date(event.startsAt)).startsWith(month));
+    const counts = new Map([...selected].map((region) => [region, 0]));
+    events.forEach((event) => counts.set(eventRegion(event), (counts.get(eventRegion(event)) || 0) + 1));
+    const regions = [...counts].sort((a, b) => a[0].localeCompare(b[0], "ko"));
+    const shownCount = selectedCount ? events.filter((event) => selected.has(eventRegion(event))).length : events.length;
+    let status = `${state.calendarMonth + 1}월 일정 ${shownCount}건${selectedCount ? ` · ${selectedCount}개 지역 선택 중` : ""}`;
+    if (!shownMonthLoaded()) {
+      status = state.eventsFailed
+        ? `일정을 불러오지 못했습니다. <button class="control-button compact" type="button" data-action="retry-events">다시 불러오기</button>`
+        : "일정을 불러오는 중입니다.";
+    }
     return `
       <div class="event-region-panel" aria-label="대회 일정 지역 필터">
         <div class="event-region-summary">
           <strong>지역</strong>
-          <span>${selectedCount ? `${selectedCount}개 지역 선택 중` : "전체 지역 표시"}</span>
+          <span role="status">${status}</span>
         </div>
         <div class="event-region-chips">
           <button class="region-chip ${selectedCount ? "" : "active"}" type="button" data-action="event-region-clear">
@@ -2289,8 +2316,29 @@
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
+  // 휴대폰 칸에는 짧은 이름만 넣고, 묶인 일정이 있으면 날짜 옆에 전체 건수를 보여 준다.
+  function renderCalendarCellEvents(events) {
+    const groups = summarizeDay(events);
+    const hidden = groups.slice(CALENDAR_CELL_GROUPS).reduce((sum, group) => sum + group.count, 0);
+    return `
+      ${groups
+        .slice(0, CALENDAR_CELL_GROUPS)
+        .map(
+          (group) => `
+            <span class="cal-ev ${group.id}">
+              <span class="cal-name">${escapeHTML(group.name)}</span>
+              <span class="cal-short">${escapeHTML(group.short)}</span>
+              ${group.count > 1 ? `<b>${group.count}</b>` : ""}
+            </span>
+          `
+        )
+        .join("")}
+      ${hidden ? `<span class="cal-more">+${hidden}</span>` : ""}
+    `;
+  }
+
   function renderEventsView() {
-    if (!state.eventsLoaded) loadTournamentEvents();
+    if (!state.eventsFailed) loadTournamentEvents();
     const year = state.calendarYear;
     const month = state.calendarMonth;
     const matrix = monthMatrix(year, month, todayISO());
@@ -2310,22 +2358,21 @@
             ${admin ? `<button class="control-button active compact" type="button" data-action="add-event">＋ 공식 일정</button>` : ""}
           </div>
         </div>
-        ${!state.eventsLoaded ? `<div class="mini-text">대회 일정 불러오는 중…</div>` : ""}
-        ${state.eventsLoaded ? renderEventRegionFilters(allCalendarEvents()) : ""}
+        ${renderEventRegionFilters()}
         <div class="calendar-grid">
           ${weekdays.map((w, i) => `<div class="calendar-weekday${i === 0 ? " sun" : i === 6 ? " sat" : ""}">${w}</div>`).join("")}
           ${matrix.weeks
             .flat()
             .map((cell) => {
               const evs = byDate[cell.iso] || [];
-              // 스크린리더용: 숫자만 읽히지 않도록 월/일·일정 수·오늘 여부를 라벨로 제공
+              // 스크린리더용: 숫자만 읽히지 않도록 월/일·종류별 일정 수·오늘 여부를 라벨로 제공
               const [, cellMonth, cellDay] = cell.iso.split("-").map(Number);
-              const cellLabel = `${cellMonth}월 ${cellDay}일${evs.length ? `, 일정 ${evs.length}건` : ""}${cell.isToday ? ", 오늘" : ""}`;
+              const kinds = summarizeDay(evs).map((group) => `, ${group.name} ${group.count}건`).join("");
+              const cellLabel = `${cellMonth}월 ${cellDay}일${cell.isToday ? ", 오늘" : ""}${kinds}`;
               return `
                 <button class="calendar-cell${cell.inMonth ? "" : " out"}${cell.isToday ? " today" : ""}${cell.iso === selDate ? " selected" : ""}${evs.length ? " has-ev" : ""}" type="button" data-action="select-calendar-day" data-date="${cell.iso}" aria-label="${escapeHTML(cellLabel)}"${cell.iso === selDate ? ' aria-current="date"' : ""}>
-                  <span class="cal-day">${cell.day}</span>
-                  ${evs.slice(0, 2).map((e) => `<span class="cal-ev${e.personal ? " personal" : ""}">${escapeHTML(e.title)}</span>`).join("")}
-                  ${evs.length > 2 ? `<span class="cal-more">+${evs.length - 2}</span>` : ""}
+                  <span class="cal-day">${cell.day}${evs.length > 1 ? `<small>${evs.length}건</small>` : ""}</span>
+                  ${renderCalendarCellEvents(evs)}
                 </button>
               `;
             })

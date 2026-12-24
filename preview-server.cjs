@@ -15,6 +15,7 @@ const mimeTypes = {
   ".svg": "image/svg+xml; charset=utf-8",
   ".md": "text/plain; charset=utf-8",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
   ".webm": "video/webm",
 };
 

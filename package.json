@@ -8,6 +8,7 @@
     "test:e2e": "playwright test",
     "test:e2e:install": "playwright install chromium",
     "check": "node --check app.js && node --check sw.js",
+    "images": "node tools/make-images.js",
     "promo": "node tools/make-promo-video.js --keep-shots",
     "promo:encode": "node tools/encode-promo-video.js"
   },

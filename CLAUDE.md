@@ -24,6 +24,7 @@ DegiLog/
 ├── sw.js                    # 서비스워커 (PWA 캐시) — CORE_ASSETS 에 js/* 전부 포함
 ├── manifest.webmanifest     # PWA 메타
 ├── icon.svg                 # 앱 아이콘
+├── og-image.jpg             # 링크 미리보기 그림 (npm run images 로 생성)
 ├── card-catalog.js          # 카드 목록과 제품 이름 데이터 (빌드 생성, tools/catalog-file.js 로만 읽고 쓴다)
 ├── korean-card-effects.js   # 한글 카드 효과 데이터 (빌드 생성)
 ├── deck-recipe-template.js  # 덱 레시피 Word 출력 라이브러리 (Word 저장을 누를 때 불러옴)
@@ -64,6 +65,7 @@ DegiLog/
 └── tools/
     ├── make-promo-video.js       # 홍보 영상 녹화 (Playwright로 실제 앱 조작 + 자막 오버레이 주입)
     ├── encode-promo-video.js     # 홍보 영상 인코딩 (ffmpeg — mp4/16:9/GIF/썸네일)
+    ├── make-images.js            # 링크 미리보기 그림 생성 (Playwright로 실제 앱 화면을 찍어 합성)
     ├── refresh-card-data.js      # update + bump을 한 번에 실행
     ├── update-card-data.js       # card-catalog.js, korean-card-effects.js 재생성
     ├── build-card-catalog-cache.js

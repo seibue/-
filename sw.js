@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   "/js/store.js",
   "/js/lookups.js",
   "/js/catalog.js",
+  "/js/card-data.js",
   "/js/card-search.js",
   "/js/status.js",
   "/js/persistence.js",

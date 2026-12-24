@@ -26,13 +26,14 @@ DegiLog/
 ├── icon.svg                 # 앱 아이콘
 ├── card-catalog.js          # 카드 목록과 제품 이름 데이터 (빌드 생성, tools/catalog-file.js 로만 읽고 쓴다)
 ├── korean-card-effects.js   # 한글 카드 효과 데이터 (빌드 생성)
-├── deck-recipe-template.js  # 덱 레시피 Word 출력 라이브러리
+├── deck-recipe-template.js  # 덱 레시피 Word 출력 라이브러리 (Word 저장을 누를 때 불러옴)
 ├── preview-server.cjs       # 로컬 개발용 프리뷰 서버 (포트 8787)
 ├── package.json             # node:test 기반 테스트 스크립트 (의존성 0)
 ├── js/                      # app.js 에서 분리한 도메인 모듈 (빌드 없음, window.JJM.* 노출)
 │   ├── format.js            # 순수 포매팅/결과 헬퍼 (uid, escapeHTML, 승률, topCutLabels 등)
 │   ├── lookups.js           # 덱/대회 조회·라운드 라벨 헬퍼 (createLookups) — 순수 조회, stats보다 먼저 생성
-│   ├── catalog.js           # 카드번호/카탈로그 정규화 순수 헬퍼 (createCatalog) — CARD_CATALOG 빌드보다 먼저 생성
+│   ├── catalog.js           # 카드번호/카탈로그 정규화 순수 헬퍼 (createCatalog) — card-data보다 먼저 생성
+│   ├── card-data.js         # 카드 목록·정발 효과·Word 양식을 첫 화면 뒤에 불러옴 (createCardData)
 │   ├── card-search.js       # 카드 검색 규칙 (createCardSearch) — 홈·덱 빌더 공용, 카탈로그 정규화 직후 생성
 │   ├── status.js            # 데이터/동기화 상태 요약 헬퍼 (createStatus) — 읽기 전용, diagnostics보다 먼저 생성
 │   ├── persistence.js       # 저장/복구/undo 데이터 레이어 (createPersistence) — setData 콜백·scheduleCloudSave 지연 주입
@@ -88,8 +89,8 @@ DegiLog/
 버전 문자열 형식: `YYYYMMDD-short-note` (예: `20260526-tournament-ux-1`)
 
 버전이 연동된 위치:
-- `index.html` — `?v=` 쿼리스트링 (styles.css, **js/*.js**, card-catalog.js, korean-card-effects.js, app.js, manifest)
-- `app.js` — `const APP_VERSION = "..."` + `sw.js?v=...`
+- `index.html` — `?v=` 쿼리스트링 (styles.css, **js/*.js**, app.js, manifest)
+- `app.js` — `const APP_VERSION = "..."` + `sw.js?v=...` (card-catalog.js, korean-card-effects.js 는 `js/card-data.js`가 이 값을 붙여 불러온다)
 - `sw.js` — `const CACHE_NAME = "jeonjeokmon-shell-..."`
 
 **자동 갱신 명령:**
@@ -132,7 +133,7 @@ const { addDraftCard, deckReadiness } = window.JJM.deck.createDeck({ state, getD
 
 ### 팩토리 생성 순서 (app.js 상단)
 `status → diagnostics → persistence → share-image → card-effects → deck-import → stats → deck → cloud` 순으로 `state` 정의 직후 생성합니다.
-(`catalog`는 CARD_CATALOG 빌드보다 앞, `store`는 loadData보다 앞, `lookups`는 stats보다 앞 — 각각 첫 사용처 직전에 생성)
+(`catalog` → `card-data` → `card-search`가 맨 앞, `store`는 loadData보다 앞, `lookups`는 stats보다 앞 — 각각 첫 사용처 직전에 생성)
 - `recordDiagnostic`(diagnostics)이 다른 모듈에 주입되므로 **diagnostics를 가장 먼저** 생성.
 - `cloud`는 `cloudClient`(let)를 app.js에 남겨 **diagnostics와의 순환 의존을 차단**하고, `getCloudClient/setCloudClient`·`setData`로 연결. `cloudStatusText`/`syncTone`은 `status` 모듈로 이동(getCloudClient 게터 주입, 순환 없음).
 - 공용 유틸(`deckCards`/`deckCountSummary`/`deckLimitViolation`/`sortDeckCards` 등)은 여러 모듈에 주입되므로 **app.js에 잔류**.
@@ -143,7 +144,8 @@ const { addDraftCard, deckReadiness } = window.JJM.deck.createDeck({ state, getD
 | `format` | 함수 직접 | uid, escapeHTML, formatDate, resultLabel, normalizeGameStats, finalizeRecordStats, topCutLabels … |
 | `lookups` | `createLookups` | getDeck, deckName, getTournament, tournamentMatches, roundText, suggestedRoundLabel, suggestedTeamPosition … (15종) |
 | `catalog` | `createCatalog` | normalizeCardNumber, normalizeLevel, normalizeCatalogCard |
-| `card-search` | `createCardSearch` + 순수 3종(createDefaultCardFilters, toggleFilterValue, activeFilterCount) | searchCards({ query, filters }), setLabel, 선택지 4종(formOptions, setGroups, costOptions, dpOptions) |
+| `card-data` | `createCardData` | CARD_CATALOG·CARD_SETS·KOREAN_CARD_EFFECTS(처음엔 비어 있고 도착하면 **그 안을 채움**), cardDataStatus()("loading"/"ready"/"failed"), loadCardData()(기다리기·재시도 겸용), loadDocxTemplate() |
+| `card-search` | `createCardSearch` + 순수 3종(createDefaultCardFilters, toggleFilterValue, activeFilterCount) | searchCards({ query, filters }), setLabel, 선택지 4종(formOptions, setGroups, costOptions, dpOptions), resetSearchCache(데이터 도착 시) |
 | `views-card-filters` | `createCardFilterViews` | renderCardFilterPanel({ scope: "home" \| "deck", … }) — 이벤트용 data-속성 이름이 scope 를 따른다 |
 | `status` | `createStatus` | dataSummary, cardDataSummary, syncTone, cloudStatusText, backupStatusInfo, isAdminUser, deckColorText … (18종, 읽기 전용) |
 | `persistence` | `createPersistence` | saveData, cloneDataSnapshot, saveRecoveryPoint, restoreRecoveryPoint, notifyUndo, restoreUndo … (8종) — loadData/loadCardEffectCache 는 init 순서 제약으로 app.js 잔류 |
@@ -329,7 +331,8 @@ npm run promo:encode   # 인코딩 → mp4(세로/가로) · GIF · 썸네일
 ## 알려진 주의 사항
 
 - `api/` 폴더가 git에서 누락되면 카드 이미지 프록시(`/api/card-image`)가 깨집니다.
-- `deck-recipe-template.js`는 버전 쿼리가 `20260516-docx`로 고정되어 있습니다 (내용 변경 시만 갱신).
+- `deck-recipe-template.js`는 버전 쿼리가 `20260516-docx`로 고정되어 있습니다 (`js/card-data.js`의 `DOCX_TEMPLATE_SRC`, 내용 변경 시만 갱신).
+- 카드 데이터는 **첫 화면 뒤에 도착**합니다(`loadCardData()`). 카드 목록이나 효과가 꼭 있어야 하는 동작은 `await loadCardData()` 후에 읽고, 화면은 `refreshCardDataViews()`가 필요한 자리만 다시 그립니다(전체 `render()`는 입력 중인 폼을 지움).
 - Supabase publishable key는 공개 키이므로 커밋해도 무방합니다.
 - `js/` 모듈은 **`app.js`보다 먼저 로드**되어야 합니다(`window.JJM.*` 의존). `index.html`의 `<script>` 순서를 깨지 말 것.
 - 모듈에 `data`를 직접 주입하면 재할당 시 stale 스냅샷이 됩니다 — 반드시 `getData: () => data` 게터 사용.

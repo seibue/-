@@ -37,6 +37,7 @@
       dataSummary,
       formatSyncTime,
       cardDataSummary,
+      loadCardData,
       cardDataCommandsText,
       dailyShareText,
       parseDeckImportSource,
@@ -142,6 +143,8 @@
 
       let importedDecks = [];
       try {
+        // 카드 이름과 종류를 목록에서 찾으므로 아직 오는 중이면 기다린다.
+        await loadCardData();
         const enrichedDecks = await enrichImportedDecks(parseDeckImportSource(source, fallbackName));
         importedDecks = enrichedDecks.map((deck) => normalizeImportedDeck(deck, fallbackName)).filter((deck) => deckCards(deck).length);
       } finally {
@@ -328,7 +331,8 @@
       }
     }
 
-    function downloadCardDataStatus() {
+    async function downloadCardDataStatus() {
+      await loadCardData();
       const summary = cardDataSummary();
       const payload = {
         generatedAt: new Date().toISOString(),

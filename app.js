@@ -111,37 +111,29 @@
   const TEAM_TOURNAMENT_TYPES = [TEAM3_MATCH_TYPE];
   const TEAM_POSITION_OPTIONS = ["A", "B", "C"];
   // 트랙 B: 카드번호/카탈로그 정규화 순수 헬퍼는 js/catalog.js 로 이동.
-  // 아래 CARD_CATALOG 빌드가 normalizeCatalogCard 를 즉시 호출하므로 그 전에 생성해야 한다
-  // (normalizeCardNumber/normalizeLevel 은 store 팩토리에도 주입됨).
+  // 카드 데이터와 store 팩토리가 이 함수들을 주입받으므로 먼저 생성한다.
   const {
     normalizeCardNumber,
     normalizeLevel,
     normalizeCatalogCard,
   } = window.JJM.catalog.createCatalog({ cardTypeLabels });
 
-  // 같은 카드 번호의 다른 아트/레어도 중복은 덱 구성에 불필요하므로 번호 기준 1개만 유지
-  // (카드 목록은 첫 등장(보통 기본 레어도)을 대표로 사용)
-  const CARD_CATALOG = (() => {
-    const source = Array.isArray(window.DIGIMON_CARD_CATALOG) ? window.DIGIMON_CARD_CATALOG : [];
-    const seen = new Set();
-    const list = [];
-    source.forEach((card, index) => {
-      const normalized = normalizeCatalogCard(card, index);
-      if (!normalized.no || !normalized.name || seen.has(normalized.no)) return;
-      seen.add(normalized.no);
-      list.push(normalized);
+  // 카드 목록과 정발 효과는 첫 화면을 그린 뒤에 도착한다(js/card-data.js). 그때까지 비어 있다.
+  const { CARD_CATALOG, CARD_SETS, KOREAN_CARD_EFFECTS, cardDataStatus, loadCardData, loadDocxTemplate } =
+    window.JJM.cardData.createCardData({
+      APP_VERSION,
+      normalizeCatalogCard,
+      onChange: refreshCardDataViews,
+      onError: (error) => recordDiagnostic("card-data-failed", error.message),
     });
-    return list;
-  })();
   const REMOTE_CARD_API_URL = "https://digimoncard.io/api-public/search";
   const CARD_IMAGE_LOAD_TIMEOUT_MS = 7000;
   const KOREAN_CARD_PREVIEWS = {};
-  const KOREAN_CARD_EFFECTS = window.KOREAN_CARD_EFFECTS && typeof window.KOREAN_CARD_EFFECTS === "object" ? window.KOREAN_CARD_EFFECTS : {};
   // 카드 검색 규칙(js/card-search.js)과 상세 검색 패널(js/views-card-filters.js)은 홈과 덱 빌더가 같이 쓴다.
   const { createDefaultCardFilters, toggleFilterValue, activeFilterCount } = window.JJM.cardSearch;
-  const { searchCards, formOptions, setGroups, costOptions, dpOptions, setLabel } = window.JJM.cardSearch.createCardSearch({
+  const { searchCards, formOptions, setGroups, costOptions, dpOptions, setLabel, resetSearchCache } = window.JJM.cardSearch.createCardSearch({
     CARD_CATALOG,
-    CARD_SETS: window.DIGIMON_CARD_SETS || {},
+    CARD_SETS,
     KOREAN_CARD_EFFECTS,
     cardTypeLabel,
     colorLabel,
@@ -207,6 +199,7 @@
     normalizeDeck,
     deckLimitViolation,
     safeFileName,
+    loadDocxTemplate,
     DECK_LIMITS,
   });
 
@@ -315,6 +308,7 @@
     createDefaultData,
     CARD_CATALOG,
     KOREAN_CARD_EFFECTS,
+    cardDataStatus,
     normalizeCardNumber,
     ADMIN_EMAILS,
     matchDateTime,
@@ -417,6 +411,7 @@
     CARD_EFFECT_CACHE_KEY,
     REMOTE_CARD_API_URL,
     KOREAN_CARD_EFFECTS,
+    loadCardData,
   });
 
   // 트랙 B: 덱 가져오기 파서/정규화/원격조회는 js/deck-import.js 로 이동.
@@ -475,6 +470,7 @@
     dataSummary,
     formatSyncTime,
     cardDataSummary,
+    loadCardData,
     cardDataCommandsText,
     dailyShareText,
     parseDeckImportSource,
@@ -871,6 +867,61 @@
     return searchCards(cardSearchRequest("deck"));
   }
 
+  function deckResultText() {
+    const count = deckSearchCards().length;
+    if (count || cardDataStatus() === "ready") return `${count.toLocaleString("ko-KR")}종 검색됨`;
+    return cardDataStatus() === "failed" ? "카드 목록 없음" : "불러오는 중";
+  }
+
+  // 카드 목록이 오는 중이거나 받지 못했을 때 검색 결과 자리에 보여 준다.
+  function renderCardDataNotice(hint = "") {
+    if (cardDataStatus() !== "failed") return `<div class="builder-empty" role="status">카드 목록을 불러오는 중입니다.</div>`;
+    return `
+      <div class="builder-empty" role="status">
+        <strong>카드 목록을 불러오지 못했습니다.</strong>
+        <span>인터넷 연결을 확인하고 다시 불러와 주세요. ${hint}</span>
+        <button class="control-button" type="button" data-action="retry-card-data">다시 불러오기</button>
+      </div>
+    `;
+  }
+
+  // 상세 조건의 선택지(유형, 수록 제품, 코스트, DP)만 바꾼다.
+  // 패널을 통째로 다시 그리면 입력 중인 칸의 초점이 풀린다.
+  function refreshFilterOptions() {
+    const lists = ".deck-advanced-search select, .deck-advanced-search datalist";
+    [
+      [".home-card-search", renderHomeCardSearch],
+      [".deck-builder", renderDeckBuilder],
+    ].forEach(([selector, renderView]) => {
+      const current = document.querySelector(selector)?.querySelectorAll(lists) || [];
+      if (!current.length) return;
+      const next = document.createElement("template");
+      next.innerHTML = renderView();
+      next.content.querySelectorAll(lists).forEach((list, index) => {
+        current[index].innerHTML = list.innerHTML;
+      });
+    });
+  }
+
+  // 카드 데이터가 도착하거나 실패하면 그 데이터를 쓰는 자리만 다시 그린다.
+  // 화면 전체를 다시 그리면 그사이 입력하던 기록이 지워진다.
+  function refreshCardDataViews() {
+    resetSearchCache();
+    refreshFilterOptions();
+    [
+      ["[data-home-card-search-results]", updateHomeCardSearchResults],
+      [".catalog-grid", updateDeckCatalogResults],
+    ].forEach(([selector, update]) => {
+      const scrollTop = document.querySelector(selector)?.scrollTop;
+      if (scrollTop === undefined) return;
+      update();
+      document.querySelector(selector).scrollTop = scrollTop;
+    });
+    const typing = document.activeElement?.matches("input, textarea, select");
+    if (state.previewCardNo && state.modal === "deck") renderKeepingDeckScroll();
+    else if (state.previewCardNo || (state.tab === "settings" && !state.modal && !typing)) render();
+  }
+
   function shownCardCount(scope) {
     const shown = state.shownCards[scope];
     return shown?.request === JSON.stringify(cardSearchRequest(scope)) ? shown.count : CARD_RESULT_PAGE[scope];
@@ -933,6 +984,7 @@
       return `<div class="home-card-search-hint">이름, 번호, 효과, 초성으로 찾습니다. 띄어 쓴 단어가 모두 맞는 카드만 나옵니다. 예: 레드 아구몬, bt21 블로커, ㅇㄱㅁ</div>`;
     }
     const cards = searchCards(cardSearchRequest("home"));
+    if (!cards.length && cardDataStatus() !== "ready") return renderCardDataNotice();
     if (!cards.length) {
       return `<div class="home-card-search-hint">검색 결과가 없습니다. 단어를 줄이거나 상세 조건을 풀어 보세요.</div>`;
     }
@@ -2477,7 +2529,7 @@
     effectLoadingCards,
     colorMap,
     cardTypeLabels,
-    CARD_CATALOG,
+    cardDataStatus,
     DECK_LIMITS,
     KOREAN_CARD_PREVIEWS,
     MATCH_SCORE_OPTIONS,
@@ -2519,6 +2571,7 @@
     deckCountSummary,
     deckLevelCounts,
     deckLimitViolation,
+    deckResultText,
     deckSearchCards,
     findCalendarEvent,
     localDateStr,
@@ -2528,6 +2581,7 @@
     recentMatchDefaults,
     recentOpponentOptions,
     remoteCardImageUrl,
+    renderCardDataNotice,
     renderCardFilterPanel,
     renderShowMoreCards,
     selectedAttr,
@@ -2541,7 +2595,7 @@
     catalogGrid.innerHTML = renderCatalogGridContent();
     catalogGrid.scrollTop = 0;
     document.querySelectorAll("[data-builder-result-count]").forEach((label) => {
-      label.textContent = `${deckSearchCards().length.toLocaleString("ko-KR")}종 검색됨`;
+      label.textContent = deckResultText();
     });
     updateFilterCount("deck");
   }
@@ -2816,6 +2870,7 @@
     suggestedTournamentStage,
     icsFileName,
     imageIndexToArt,
+    loadCardData,
     cacheDeckDraftForm,
     cardDisplayName,
     closeCardPreview,
@@ -3306,6 +3361,7 @@
   window.addEventListener("online", () => {
     recordDiagnostic("network-online", "Browser went online");
     if (state.authUser) saveCloudData({ notify: true });
+    if (cardDataStatus() === "failed") loadCardData();
     if (state.tab === "settings") render();
   });
 
@@ -3343,4 +3399,5 @@
 
   render();
   initializeCloudAuth();
+  loadCardData();
 })();

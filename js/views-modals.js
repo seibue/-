@@ -22,7 +22,7 @@
       effectLoadingCards,
       colorMap,
       cardTypeLabels,
-      CARD_CATALOG,
+      cardDataStatus,
       DECK_LIMITS,
       KOREAN_CARD_PREVIEWS,
       MATCH_SCORE_OPTIONS,
@@ -64,6 +64,7 @@
       deckCountSummary,
       deckLevelCounts,
       deckLimitViolation,
+      deckResultText,
       deckSearchCards,
       findCalendarEvent,
       localDateStr,
@@ -73,6 +74,7 @@
       recentMatchDefaults,
       recentOpponentOptions,
       remoteCardImageUrl,
+      renderCardDataNotice,
       renderCardFilterPanel,
       renderShowMoreCards,
       selectedAttr,
@@ -765,10 +767,10 @@
       }
 
       function renderCatalogGridContent() {
-        if (!CARD_CATALOG.length) {
-          return `<div class="builder-empty">카드 카탈로그를 불러오지 못했습니다. 직접 입력으로 카드를 추가해 주세요.</div>`;
-        }
         const cards = deckSearchCards();
+        if (!cards.length && cardDataStatus() !== "ready") {
+          return renderCardDataNotice("그동안 직접 입력으로 카드를 추가할 수 있습니다.");
+        }
         if (!cards.length) {
           return `
             <div class="builder-empty">
@@ -892,7 +894,7 @@
         const readiness = deckReadiness(cards);
         const filterCount = activeFilterCount(state.deckCardFilters);
         const filterLabel = filterCount ? `상세 ${filterCount}` : "상세";
-        const resultText = `${deckSearchCards().length.toLocaleString("ko-KR")}종 검색됨`;
+        const resultText = deckResultText();
         const builderStatusTone = limitMessage ? "danger" : readiness.level;
         const builderView = ["catalog", "advanced", "tray"].includes(state.deckBuilderView) ? state.deckBuilderView : "catalog";
         const builderStatusLabel = limitMessage ? "제한 초과" : readiness.label;

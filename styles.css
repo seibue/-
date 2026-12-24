@@ -4582,6 +4582,7 @@ button:disabled {
 
 .builder-empty,
 .pick-empty {
+  grid-column: 1 / -1;
   border: 1px dashed rgba(119, 160, 201, 0.35);
   border-radius: 4px;
   color: var(--muted);

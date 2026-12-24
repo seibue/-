@@ -92,6 +92,7 @@
       filteredTournamentEvents,
       findCalendarEvent,
       gameStatsFromScore,
+      loadCardData,
       loadTournamentEvents,
       notifyToast,
       openCardPreview,
@@ -651,6 +652,10 @@
         if (action === "toggle-home-filter-value") {
           state.homeCardFilters = toggleFilterValue(state.homeCardFilters, target.dataset.filterGroup, target.dataset.filterValue);
           render();
+          return;
+        }
+        if (action === "retry-card-data") {
+          loadCardData();
           return;
         }
         if (action === "show-more-cards") {

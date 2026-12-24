@@ -111,6 +111,7 @@
       CARD_EFFECT_CACHE_KEY,
       REMOTE_CARD_API_URL,
       KOREAN_CARD_EFFECTS,
+      loadCardData,
     } = deps;
 
     function saveCardEffectCache() {
@@ -223,6 +224,8 @@
         else render();
       }
       try {
+        // 정발 효과 파일이 오는 중이면 기다린다. 거의 모든 카드가 그 안에 있어 따로 조회할 일이 없다.
+        await loadCardData();
         state.cardEffectCache[normalized] = (await fetchKoreanOfficialEffect(normalized)) || {
           cardNumber: normalized,
           fetchedAt: new Date().toISOString(),

@@ -29,6 +29,7 @@ function makeStatus(overrides = {}) {
       "BT1-001": { fetchedAt: "2026-07-01T00:00:00.000Z" },
       "BT1-002": { fetchedAt: "2026-07-10T00:00:00.000Z" },
     },
+    cardDataStatus: () => env.cardDataStatus || "ready",
     normalizeCardNumber: (v) => String(v || "").toUpperCase(),
     ADMIN_EMAILS: ["seibue63@gmail.com"],
     matchDateTime: (m) => new Date(`${m?.date || ""}T00:00:00`).getTime() || 0,
@@ -46,6 +47,7 @@ test("dataSummary: 덱/대회/전 수 요약 + 인자 없으면 최신 data", ()
 test("cardDataSummary: 카탈로그 수·이미지 누락·최신 효과 시각", () => {
   const { status } = makeStatus();
   const summary = status.cardDataSummary();
+  assert.equal(summary.status, "ready");
   assert.equal(summary.catalogCount, 2);
   assert.equal(summary.missingImageCount, 1); // no가 빈 카드 1장
   assert.equal(summary.effectCount, 2);

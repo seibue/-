@@ -23,6 +23,7 @@
       createDefaultData,
       CARD_CATALOG,
       KOREAN_CARD_EFFECTS,
+      cardDataStatus,
       normalizeCardNumber,
       ADMIN_EMAILS,
       matchDateTime,
@@ -43,6 +44,7 @@
         .filter(Number.isFinite);
       const latestEffectFetch = fetchedTimes.length ? new Date(Math.max(...fetchedTimes)).toISOString() : "";
       return {
+        status: cardDataStatus(),
         catalogCount: CARD_CATALOG.length,
         missingImageCount: CARD_CATALOG.filter((card) => !normalizeCardNumber(card.no)).length,
         effectCount: effectEntries.length,

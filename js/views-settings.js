@@ -176,7 +176,7 @@
           </div>
           <div class="${cardSummary.effectCount ? "ok" : "warn"}">
             <span>정발 효과</span>
-            <strong>${cardSummary.effectCount.toLocaleString("ko-KR")}장</strong>
+            <strong>${cardCountText(cardSummary, cardSummary.effectCount)}</strong>
           </div>
         </div>
         <div class="mini-text">앱 버전: ${escapeHTML(APP_VERSION)}</div>
@@ -363,6 +363,12 @@
     `;
   }
 
+  // 카드 데이터는 첫 화면 뒤에 도착한다. 그 전에는 0장 대신 상태를 보여 준다.
+  function cardCountText(summary, count) {
+    if (count) return `${count.toLocaleString("ko-KR")}장`;
+    return summary.status === "failed" ? "불러오지 못함" : "불러오는 중";
+  }
+
   // 일반 사용자용 카드 데이터 요약 — 카탈로그 규모와 최종 갱신일을 누구나 확인할 수 있게.
   // (갱신 실행은 운영자 몫이라 관리자에겐 renderCardDataSettingsCard 가 대신 표시됨)
   function renderCardDataInfoCard() {
@@ -371,9 +377,9 @@
       <article class="settings-card">
         <div class="settings-title-row">
           <h2 class="settings-title">카드 데이터</h2>
-          <span class="sync-badge ok">${summary.catalogCount.toLocaleString("ko-KR")}장</span>
+          <span class="sync-badge ${summary.catalogCount ? "ok" : "warn"}">${cardCountText(summary, summary.catalogCount)}</span>
         </div>
-        <div class="mini-text">카드 목록 ${summary.catalogCount.toLocaleString("ko-KR")}장 · 정발 효과 ${summary.effectCount.toLocaleString("ko-KR")}장 수록</div>
+        <div class="mini-text">카드 목록 ${cardCountText(summary, summary.catalogCount)} · 정발 효과 ${cardCountText(summary, summary.effectCount)}</div>
         <div class="mini-text">최근 갱신: ${escapeHTML(formatSyncTime(summary.latestEffectFetch) || "기록 없음")} · 새 카드는 운영자가 주기적으로 반영합니다.</div>
       </article>
     `;
@@ -391,7 +397,7 @@
         <div class="sync-info-grid card-data-grid">
           <div>
             <span>카드 카탈로그</span>
-            <strong>${summary.catalogCount.toLocaleString("ko-KR")}장</strong>
+            <strong>${cardCountText(summary, summary.catalogCount)}</strong>
           </div>
           <div>
             <span>이미지 미등록</span>
@@ -399,7 +405,7 @@
           </div>
           <div>
             <span>정발 효과</span>
-            <strong>${summary.effectCount.toLocaleString("ko-KR")}장</strong>
+            <strong>${cardCountText(summary, summary.effectCount)}</strong>
           </div>
         </div>
         <div class="mini-text">정발 효과 최근 수집: ${escapeHTML(formatSyncTime(summary.latestEffectFetch) || "기록 없음")}</div>

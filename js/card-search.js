@@ -29,11 +29,6 @@
   // 검색어가 맞은 자리. 작을수록 앞에 나온다.
   const RANK = { number: 0, name: 1, facts: 2, effect: 3 };
 
-  const once = (build) => {
-    let value;
-    return () => (value = value || build());
-  };
-
   // 공백과 기호를 빼고 비교한다. 전각 문자(Ｘ)는 반각으로 맞추고, 치다 만 낱자(오메가ㅁ)는 무시한다.
   function compact(value) {
     return String(value || "")
@@ -134,6 +129,18 @@
   function createCardSearch(deps) {
     const { CARD_CATALOG, CARD_SETS, KOREAN_CARD_EFFECTS, cardTypeLabel, colorLabel } = deps;
 
+    // 카드 데이터에서 뽑은 값은 한 번만 계산한다. 데이터가 새로 도착하면 resetSearchCache 로 비운다.
+    const computed = new Map();
+    const once = (build) => () => {
+      if (!computed.has(build)) computed.set(build, build());
+      return computed.get(build);
+    };
+    const recent = new Map();
+    function resetSearchCache() {
+      computed.clear();
+      recent.clear();
+    }
+
     // String.localeCompare 는 호출마다 collator 를 새로 만들어 느리다. 하나를 만들어 재사용한다.
     const numericCollator = new Intl.Collator("ko", { numeric: true });
     const nameCollator = new Intl.Collator("ko");
@@ -189,7 +196,6 @@
       };
     }
 
-    // 정적 데이터라 처음 검색할 때 한 번만 만들고 입력마다 재사용한다.
     const searchEntries = once(() => {
       const groups = namesByJapaneseName();
       return CARD_CATALOG.map((card) => buildEntry(card, groups));
@@ -282,7 +288,6 @@
     }
 
     // 조건이 그대로면(카드 수량만 바뀐 재렌더 등) 다시 계산하지 않는다.
-    const recent = new Map();
     function searchCards({ query, filters }) {
       const key = JSON.stringify([query, filters]);
       if (recent.has(key)) return recent.get(key);
@@ -338,7 +343,7 @@
       return [code, CARD_SETS[code]].filter(Boolean).join(" ");
     }
 
-    return { searchCards, formOptions, setGroups, costOptions, dpOptions, setLabel };
+    return { searchCards, formOptions, setGroups, costOptions, dpOptions, setLabel, resetSearchCache };
   }
 
   const api = { createCardSearch, createDefaultCardFilters, toggleFilterValue, activeFilterCount };

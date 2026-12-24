@@ -447,6 +447,7 @@
       normalizeDeck,
       deckLimitViolation,
       safeFileName,
+      loadDocxTemplate,
       DECK_LIMITS,
     } = deps;
 
@@ -567,9 +568,7 @@
       }
     }
 
-    function buildDeckRecipeDocumentXml(deck) {
-      const template = window.DECK_RECIPE_DOCX_TEMPLATE;
-      if (!template?.documentXml) throw new Error("DOCX 양식을 찾을 수 없습니다.");
+    function buildDeckRecipeDocumentXml(deck, template) {
       const parser = new DOMParser();
       const doc = parser.parseFromString(template.documentXml, "application/xml");
       removeDocxRecipeDecorations(doc);
@@ -587,19 +586,21 @@
       return new XMLSerializer().serializeToString(doc);
     }
 
-    function downloadDeckRecipeDocx(deck) {
-      const template = window.DECK_RECIPE_DOCX_TEMPLATE;
-      if (!template?.base64 || !template?.documentXml) {
-        alert("DOCX 양식을 불러오지 못했습니다. 페이지를 새로고침해 주세요.");
-        return;
-      }
+    async function downloadDeckRecipeDocx(deck) {
       const printableDeck = normalizeDeck(deck || {});
       if (!deckCards(printableDeck).length) {
         alert("DOCX로 저장할 카드가 없습니다. 덱을 먼저 구성해 주세요.");
         return;
       }
+      let template;
+      try {
+        template = await loadDocxTemplate();
+      } catch (error) {
+        alert("DOCX 양식을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+        return;
+      }
       const templateBytes = base64ToBytes(template.base64);
-      const documentXmlBytes = new TextEncoder().encode(buildDeckRecipeDocumentXml(printableDeck));
+      const documentXmlBytes = new TextEncoder().encode(buildDeckRecipeDocumentXml(printableDeck, template));
       const entries = parseZipEntries(templateBytes).map((entry) => {
         if (entry.name !== "word/document.xml") return entry;
         return {

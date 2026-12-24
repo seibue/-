@@ -23,13 +23,12 @@ function updateFile(fileName, replacements) {
 updateFile("index.html", [
   [/manifest\.webmanifest\?v=[^"]+/g, `manifest.webmanifest?v=${version}`],
   [/styles\.css\?v=[^"]+/g, `styles.css?v=${version}`],
-  [/card-catalog\.js\?v=[^"]+/g, `card-catalog.js?v=${version}`],
-  [/korean-card-effects\.js\?v=[^"]+/g, `korean-card-effects.js?v=${version}`],
   [/js\/diagnostics\.js\?v=[^"]+/g, `js/diagnostics.js?v=${version}`],
   [/js\/format\.js\?v=[^"]+/g, `js/format.js?v=${version}`],
   [/js\/store\.js\?v=[^"]+/g, `js/store.js?v=${version}`],
   [/js\/lookups\.js\?v=[^"]+/g, `js/lookups.js?v=${version}`],
   [/js\/catalog\.js\?v=[^"]+/g, `js/catalog.js?v=${version}`],
+  [/js\/card-data\.js\?v=[^"]+/g, `js/card-data.js?v=${version}`],
   [/js\/card-search\.js\?v=[^"]+/g, `js/card-search.js?v=${version}`],
   [/js\/status\.js\?v=[^"]+/g, `js/status.js?v=${version}`],
   [/js\/persistence\.js\?v=[^"]+/g, `js/persistence.js?v=${version}`],
@@ -54,6 +53,7 @@ updateFile("index.html", [
   [/app\.js\?v=[^"]+/g, `app.js?v=${version}`],
 ]);
 
+// card-catalog.js 와 korean-card-effects.js 는 js/card-data.js 가 APP_VERSION 을 붙여 불러온다.
 updateFile("app.js", [
   [/const APP_VERSION = "[0-9A-Za-z._-]+";/g, `const APP_VERSION = "${version}";`],
   [/sw\.js\?v=[0-9A-Za-z._-]+/g, `sw.js?v=${version}`],

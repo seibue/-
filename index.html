@@ -14,9 +14,15 @@
     <link rel="apple-touch-icon" href="icon-d-cardback.png?v=20260806-app-icon" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!--
+      글꼴을 기다리느라 첫 화면이 늦어지지 않게 media="print" 로 받아 두었다가 적용한다.
+      굵기는 범위(400..900)로 적는다. 하나씩 나열하면 같은 글꼴 파일을 쓰면서 CSS 만 5배 커진다.
+    -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800;900&family=Press+Start+2P&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400..900&family=Press+Start+2P&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media = 'all'"
     />
     <link rel="stylesheet" href="styles.css?v=20261225-card-search-1" />
     <script defer src="js/diagnostics.js?v=20261225-card-search-1"></script>
@@ -24,6 +30,7 @@
     <script defer src="js/store.js?v=20261225-card-search-1"></script>
     <script defer src="js/lookups.js?v=20261225-card-search-1"></script>
     <script defer src="js/catalog.js?v=20261225-card-search-1"></script>
+    <script defer src="js/card-data.js?v=20261225-card-search-1"></script>
     <script defer src="js/card-search.js?v=20261225-card-search-1"></script>
     <script defer src="js/status.js?v=20261225-card-search-1"></script>
     <script defer src="js/persistence.js?v=20261225-card-search-1"></script>
@@ -45,9 +52,6 @@
     <script defer src="js/views-card-filters.js?v=20261225-card-search-1"></script>
     <script defer src="js/views-modals.js?v=20261225-card-search-1"></script>
     <script defer src="js/controller.js?v=20261225-card-search-1"></script>
-    <script defer src="card-catalog.js?v=20261225-card-search-1"></script>
-    <script defer src="korean-card-effects.js?v=20261225-card-search-1"></script>
-    <script defer src="deck-recipe-template.js?v=20260516-docx"></script>
     <script defer src="app.js?v=20261225-card-search-1"></script>
   </head>
   <body>

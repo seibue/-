@@ -64,6 +64,8 @@ DegiLog/
     ├── refresh-card-data.js      # update + bump을 한 번에 실행
     ├── update-card-data.js       # card-catalog.js, korean-card-effects.js 재생성
     ├── build-card-catalog-cache.js
+    ├── card-tags.js              # 속성/유형 태그 결정 규칙 (한국 공식 → 일본 공식 번역)
+    ├── jp-tag-dictionary.json    # 일본 공식 속성/유형 용어 → 한국 공식 용어 번역표
     ├── build-korean-card-effects-cache.js
     └── bump-cache-version.js     # 캐시 버전 문자열 일괄 갱신 (js/* 포함)
 ```
@@ -243,7 +245,8 @@ node tools/refresh-card-data.js --version=20260527-card-data
 GitHub에 올릴 파일: `index.html`, `app.js`, `js/`, `styles.css`, `card-catalog.js`, `korean-card-effects.js`, `sw.js`, `tools/`, `tests/`, `package.json`
 
 ### 데이터 소스 (중요)
-- **카탈로그**(`card-catalog.js`) ← **일본 공식 `digimoncard.com/cards`**(HTML 크롤). 번호·색·형태(레벨)·종류·레어도 추출. **dgchub 의존 제거됨.** 속성(백신종 등)·유형(파충류형 등)은 일본 공식엔 없어 **한국 공식에서 크롤한 뒤 카탈로그에 합류**(빌드 시 korean-card-effects.js의 `attribute`/`form`을 읽음).
+- **카탈로그**(`card-catalog.js`) ← **일본 공식 `digimoncard.com/cards`**(HTML 크롤). 번호·색·형태(레벨)·종류·레어도 추출. **dgchub 의존 제거됨.** 속성(백신종 등)·유형(파충류형 등)은 **한국 공식 값이 우선**(빌드 시 korean-card-effects.js의 `attribute`/`form`을 읽음)이고, 없으면 **일본 공식의 그 카드 값**(`属性`/`タイプ`)을 번역해 채움(`tools/card-tags.js` + `tools/jp-tag-dictionary.json`). 같은 이름의 다른 카드에서 베끼지 말 것(속성·특징은 카드마다 다름).
+  - 새 세트에 번역표에 없는 용어가 있으면 빌드 로그에 `번역표(...)에 없는 용어`로 찍힘 → `jp-tag-dictionary.json`의 `formUnofficial`에 넣고 다시 빌드.
   - 한글 이름은 `korean-card-effects.js`에서 번호로 매칭해 채우고, **미발매(일본 선행) 카드는 일본어 이름**으로 남음(한국 정발 후 효과 재크롤 시 자동 한글화).
   - `img`는 빈 값으로 두어 런타임에 **일본 공식 `digimoncard.com/images/cardlist/card/{번호}.png`** 를 쓰게 함(`remoteCardImageUrls`). 패럴렐(다른 일러)은 `_P1.._Pn`. 카드 이미지 소스는 일본 공식으로 통일됨(images.digimoncard.io 의존 제거).
   - 빌드 순서 의존: **효과 → 카탈로그**(카탈로그가 한글 이름을 효과 파일에서 읽음). `update-card-data.js`가 이 순서로 실행.

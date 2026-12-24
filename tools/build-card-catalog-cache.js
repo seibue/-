@@ -1,15 +1,18 @@
 const fs = require("fs");
 const https = require("https");
 const path = require("path");
+const { resolveCardTags } = require("./card-tags.js");
 
 // 카드 카탈로그(목록/메타데이터)는 일본 공식 사이트(digimoncard.com)에서 가져온다.
 // - 이유: dgchub 의존 제거 + 공식·완전한 카드 데이터(번호/색/형태/종류/레어도/이미지).
 // - 한글 이름은 한국 공식(korean-card-effects.js, KR 사이트)에서 번호로 매칭해 채우고,
 //   미발매(일본 선행) 카드는 일본어 이름으로 남긴다.
+// - 속성/유형도 한국 공식이 우선이고, 없으면 일본 공식의 그 카드 값을 번역해 쓴다(card-tags.js).
 // - 효과는 별도(build-korean-card-effects-cache.js)에서 한국 공식으로 받는다.
 const BASE_URL = "https://digimoncard.com/cards/";
 const OUTPUT_FILE = path.resolve(process.cwd(), "card-catalog.js");
 const KOREAN_EFFECTS_FILE = path.resolve(process.cwd(), "korean-card-effects.js");
+const TAG_DICTIONARY = require("./jp-tag-dictionary.json");
 const DELAY_MS = 150;
 
 // 소스 구조가 또 바뀌어 대량 누락이 생겨도 빈/반토막 카탈로그를 덮어쓰지 않도록 하한선.
@@ -103,6 +106,12 @@ function colorDd(itemHtml) {
   return match ? match[1] : "";
 }
 
+function infoField(itemHtml, label) {
+  const re = new RegExp(`cardInfoTit"[^>]*>\\s*${label}\\s*<\\/dt>\\s*<dd[^>]*>([\\s\\S]*?)<\\/dd>`, "i");
+  const match = String(itemHtml || "").match(re);
+  return match ? cleanText(match[1]) : "";
+}
+
 function parseCards(html) {
   return String(html || "")
     .split(/<li class="image_lists_item/)
@@ -116,7 +125,9 @@ function parseCards(html) {
       const lv = (lvText.match(/(\d)/) || [, ""])[1];
       const jpName = extractField(item, "cardTitle");
       const { color, color2 } = mapColors(colorDd(item));
-      return { no, rarity, type: mapType(cardTypeText), lv, jpName, color, color2 };
+      const jpAttribute = infoField(item, "属性");
+      const jpForm = infoField(item, "タイプ");
+      return { no, rarity, type: mapType(cardTypeText), lv, jpName, color, color2, jpAttribute, jpForm };
     })
     .filter(Boolean);
 }
@@ -129,7 +140,7 @@ function categoryIds(html) {
   ];
 }
 
-// 한글 이름 + 속성/유형을 번호별로 반환. 속성·유형은 한국 공식에서만 오는 정보라 카탈로그에 합류시킨다.
+// 한글 이름 + 한국 공식 속성/유형을 번호별로 반환.
 function loadKoreanMeta() {
   if (!fs.existsSync(KOREAN_EFFECTS_FILE)) return {};
   try {
@@ -154,63 +165,6 @@ function loadKoreanMeta() {
   }
 }
 
-// 정식 속성값(표준 6종 + 앱몬 8종). 그 외 값은 속성 칸에 잘못 들어온 것으로 본다.
-const VALID_ATTRIBUTES = new Set([
-  "백신종", "데이터종", "바이러스종", "프리", "배리어블종", "불명",
-  "소셜", "게임", "툴", "시스템", "내비", "라이프", "갓", "엔터테인먼트",
-]);
-
-// 한국 공식 '속성' 칸에 유형(렛서형 등)·특징(로얄 나이츠 등)이 섞여 들어오는 경우를 정리한다.
-// - 정식 속성이면 그대로(앱몬 속성 포함). 동의어는 정규화.
-// - 비정상 속성값은 '형'으로 끝나는 토큰만 유형(form)으로 옮기고 속성은 비운다.
-// - 유형(form) 칸은 공식 '유형,특징' 표기를 보존(건드리지 않음).
-function sanitizeAttrForm(attribute, form) {
-  let attr = String(attribute || "").trim();
-  let frm = String(form || "").trim();
-  if (attr === "종족불명") attr = "불명";
-  if (attr === "엔터테인") attr = "엔터테인먼트";
-  if (attr && !VALID_ATTRIBUTES.has(attr)) {
-    const tokens = attr.split(/[/,]/).map((t) => t.trim()).filter(Boolean);
-    const formTokens = tokens.filter((t) => t.endsWith("형"));
-    if (formTokens.length) {
-      const have = new Set(frm.split(/[/,]/).map((t) => t.trim()).filter(Boolean));
-      const add = formTokens.filter((t) => !have.has(t));
-      frm = [...(frm ? [frm] : []), ...add].join(",");
-    }
-    attr = "";
-  }
-  return { attribute: attr, form: frm };
-}
-
-// 속성/유형은 디지몬 종족 고유값(가트몬=항상 성수형 백신종)이라, 미발매(비공식 번역) 세트처럼
-// 한국 공식 데이터가 없는 카드는 같은 이름의 다른 카드에서 값을 채워 넣는다.
-// 이름이 유일한 신규 디지몬은 여전히 비게 되나, 그건 공식 데이터 공개 전까지 불가피.
-function backfillMetaByName(list) {
-  const known = new Map();
-  list.forEach((card) => {
-    if (!card.name) return;
-    const entry = known.get(card.name) || {};
-    if (card.attribute && !entry.attribute) entry.attribute = card.attribute;
-    if (card.form && !entry.form) entry.form = card.form;
-    known.set(card.name, entry);
-  });
-  let filledAttr = 0;
-  let filledForm = 0;
-  list.forEach((card) => {
-    const entry = known.get(card.name);
-    if (!entry) return;
-    if (!card.attribute && entry.attribute) {
-      card.attribute = entry.attribute;
-      filledAttr += 1;
-    }
-    if (!card.form && entry.form) {
-      card.form = entry.form;
-      filledForm += 1;
-    }
-  });
-  console.log(`이름 기반 백필: 속성 ${filledAttr}장 · 유형 ${filledForm}장`);
-}
-
 async function main() {
   const koreanMeta = loadKoreanMeta();
   console.log(`한글 메타 소스: ${Object.keys(koreanMeta).length}장`);
@@ -228,41 +182,48 @@ async function main() {
     const html = await fetchText(url);
     const cards = parseCards(html);
     cards.forEach((card) => {
-      if (byNumber.has(card.no)) return; // 병렬/중복은 첫 항목만
-      const meta = koreanMeta[card.no] || {};
-      if (meta.name) koMatched += 1;
-      byNumber.set(card.no, {
-        no: card.no,
-        lv: card.lv,
-        name: meta.name || card.jpName,
-        type: card.type,
-        color: card.color,
-        color2: card.color2,
-        rarity: card.rarity,
-        // 속성/유형은 한국 공식에서만 오므로 있을 때만 실어 파일을 가볍게 유지한다.
-        ...(meta.attribute ? { attribute: meta.attribute } : {}),
-        ...(meta.form ? { form: meta.form } : {}),
-        img: "", // 앱은 런타임에 일본 공식 이미지를 받는다. 카탈로그엔 싣지 않음.
-      });
+      const known = byNumber.get(card.no);
+      if (known) {
+        // 병렬/중복은 첫 항목만 쓰되, 첫 항목에 빠진 속성/유형은 다른 판본에서 채운다.
+        known.jpAttribute = known.jpAttribute || card.jpAttribute;
+        known.jpForm = known.jpForm || card.jpForm;
+        return;
+      }
+      byNumber.set(card.no, card);
     });
     console.log(`[${index + 1}/${categories.length}] category ${category}, cards ${byNumber.size}`);
     await sleep(DELAY_MS);
   }
 
-  const list = [...byNumber.values()];
-  backfillMetaByName(list);
-
-  // 속성 칸에 유형/특징이 섞여 들어온 카드를 정리(백필로 번진 것까지 최종 정리).
-  let sanitizedAttr = 0;
-  list.forEach((card) => {
-    const { attribute, form } = sanitizeAttrForm(card.attribute, card.form);
-    if (card.attribute && !attribute) sanitizedAttr += 1;
-    if (attribute) card.attribute = attribute;
-    else delete card.attribute;
-    if (form) card.form = form;
-    else delete card.form;
+  const untranslated = new Map();
+  let fromJapan = 0;
+  const list = [...byNumber.values()].map((card) => {
+    const meta = koreanMeta[card.no] || {};
+    if (meta.name) koMatched += 1;
+    const tags = resolveCardTags(
+      { krAttribute: meta.attribute, krForm: meta.form, jpAttribute: card.jpAttribute, jpForm: card.jpForm },
+      TAG_DICTIONARY
+    );
+    if ((tags.attribute && !meta.attribute) || (tags.form && !meta.form)) fromJapan += 1;
+    tags.untranslated.forEach((token) => untranslated.set(token, [...(untranslated.get(token) || []), card.no]));
+    return {
+      no: card.no,
+      lv: card.lv,
+      name: meta.name || card.jpName,
+      type: card.type,
+      color: card.color,
+      color2: card.color2,
+      rarity: card.rarity,
+      img: "", // 앱은 런타임에 일본 공식 이미지를 받는다. 카탈로그엔 싣지 않음.
+      // 속성/유형은 있을 때만 실어 파일을 가볍게 유지한다.
+      ...(tags.attribute ? { attribute: tags.attribute } : {}),
+      ...(tags.form ? { form: tags.form } : {}),
+    };
   });
-  console.log(`속성 칸 정리: ${sanitizedAttr}장(유형/특징 혼입 제거)`);
+  console.log(`일본 공식 값으로 채운 태그: ${fromJapan}장`);
+  untranslated.forEach((numbers, token) => {
+    console.warn(`번역표(tools/jp-tag-dictionary.json)에 없는 용어: ${token} (${numbers.join(", ")})`);
+  });
 
   if (list.length < MIN_EXPECTED_CARDS) {
     throw new Error(

@@ -1,4 +1,4 @@
-const CACHE_NAME = "jeonjeokmon-shell-20261212-card-tag-fix";
+const CACHE_NAME = "jeonjeokmon-shell-20261225-card-refresh";
 const CORE_ASSETS = [
   "/",
   "/index.html",

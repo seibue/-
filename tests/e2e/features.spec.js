@@ -268,3 +268,31 @@ test("접근성: Escape 닫기 + Tab 포커스 트랩 + 토스트 라이브 리�
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 });
+
+test("대회 종류: 띄어쓰기를 고치기 전에 저장한 기록도 새 이름으로 통계와 필터에 나온다", async ({ page }) => {
+  await page.addInitScript(() => {
+    const match = (id, matchType) => ({ id, matchType, tournamentId: "t1", deckId: "d1", date: "2026-12-20", opponent: "벨제브몬", result: "win" });
+    const saved = {
+      settings: {},
+      matchTypes: ["테이머 배틀", "친선전"],
+      decks: [{ id: "d1", name: "워그레이몬", colors: ["red"], cards: [] }],
+      tournaments: [{ id: "t1", name: "테이머배틀", date: "2026-12-20", format: "swiss" }],
+      matches: [match("m1", "테이머배틀"), match("m2", "테이머 배틀"), match("m3", "발매기념")],
+    };
+    localStorage.setItem("digilog-ko-clone-v1", JSON.stringify(saved));
+  });
+  await gotoApp(page);
+
+  await page.locator('[data-tab="stats"]').first().click();
+  const typeCard = page.locator(".stats-card, .settings-card, .card", { hasText: "대전 유형" }).last();
+  await expect(typeCard).toContainText(/테이머 배틀\s*2회/);
+  await expect(typeCard).toContainText(/발매 기념\s*1회/);
+
+  await page.locator('[data-tab="matches"]').first().click();
+  await page.locator('[data-action="toggle-filters"]').first().click();
+  await page.locator('[data-filter="type"]').selectOption("발매 기념");
+  await expect(page.locator(".match-card")).toHaveCount(1);
+
+  await page.locator('[data-tab="tournaments"]').first().click();
+  await expect(page.locator(".tournament-card .match-title").first()).toContainText("테이머 배틀");
+});

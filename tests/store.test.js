@@ -89,6 +89,18 @@ test("normalizeMatchTypes: 중복 제거 + 빈 배열이면 기본값", () => {
   assert.deepEqual(store.normalizeMatchTypes([]), ["테이머 배틀", "친선전"]);
 });
 
+test("mergeData: 띄어쓰기를 고치기 전 대회 종류로 저장된 기록을 지금 이름으로 읽는다", () => {
+  const merged = makeStore().mergeData({
+    matchTypes: ["테이머 배틀", "발매기념", "테이머배틀"],
+    tournaments: [{ id: "t1", name: "테이머배틀" }, { id: "t2", name: "발매기념" }, { id: "t3", name: "12월 테이머배틀 결산" }],
+    matches: [{ matchType: "테이머배틀" }, { matchType: "발매기념" }, { matchType: "스토어 대회" }],
+  });
+  assert.deepEqual(merged.matchTypes, ["테이머 배틀", "발매 기념"]);
+  // 직접 지은 이름은 그대로 둔다.
+  assert.deepEqual(merged.tournaments.map((tournament) => tournament.name), ["테이머 배틀", "발매 기념", "12월 테이머배틀 결산"]);
+  assert.deepEqual(merged.matches.map((match) => match.matchType), ["테이머 배틀", "발매 기념", "매장 대표전"]);
+});
+
 test("mergeData: 배열 아닌 필드는 빈 배열/기본 + 각 항목 정규화", () => {
   const store = makeStore();
   const merged = store.mergeData({

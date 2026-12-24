@@ -128,3 +128,11 @@ test("getData 게터: data 재할당 후에도 최신값 반영", () => {
   data = { decks: [{ id: "d1", name: "레드 덱" }], tournaments: [], matches: [] }; // 재할당
   assert.equal(L.deckName("d1"), "레드 덱"); // 스냅샷이 아니라 최신값
 });
+
+test("usedMatchTypes: 대전 유형 목록에 없어도 기록에 쓰인 유형은 빠지지 않는다", () => {
+  const { usedMatchTypes } = makeLookups({
+    matchTypes: ["테이머 배틀", "친선전"],
+    matches: [{ matchType: "에볼루션컵" }, { matchType: "친선전" }, { matchType: "에볼루션컵" }],
+  });
+  assert.deepEqual(usedMatchTypes(), ["테이머 배틀", "친선전", "에볼루션컵"]);
+});

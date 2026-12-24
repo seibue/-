@@ -14,6 +14,7 @@
       deckName,
       getDeck,
       getTournament,
+      usedMatchTypes,
       getFilteredMatches,
       matchFormatLabel,
       roundText,
@@ -146,7 +147,7 @@
             <span>대전 유형</span>
             <select class="select" data-filter="type">
               <option value="all"${selectedAttr(state.filters.type, "all")}>전체</option>
-              ${getData().matchTypes
+              ${usedMatchTypes()
                 .map((type) => `<option value="${escapeHTML(type)}"${selectedAttr(state.filters.type, type)}>${escapeHTML(type)}</option>`)
                 .join("")}
             </select>

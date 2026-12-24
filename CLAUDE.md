@@ -145,7 +145,7 @@ const { addDraftCard, deckReadiness } = window.JJM.deck.createDeck({ state, getD
 | 모듈 | 노출 | app.js가 쓰는 주요 함수 |
 |------|------|------|
 | `format` | 함수 직접 | uid, escapeHTML, formatDate, resultLabel, normalizeGameStats, finalizeRecordStats, topCutLabels … |
-| `lookups` | `createLookups` | getDeck, deckName, getTournament, tournamentMatches, roundText, suggestedRoundLabel, suggestedTeamPosition … (15종) |
+| `lookups` | `createLookups` | getDeck, deckName, getTournament, tournamentMatches, roundText, suggestedRoundLabel, suggestedTeamPosition … (16종), usedMatchTypes(대전 유형 목록 + 기록에만 있는 유형, 통계와 필터가 씀) |
 | `catalog` | `createCatalog` | normalizeCardNumber, normalizeLevel, normalizeCatalogCard |
 | `card-data` | `createCardData` | CARD_CATALOG·CARD_SETS·KOREAN_CARD_EFFECTS(처음엔 비어 있고 도착하면 **그 안을 채움**), cardDataStatus()("loading"/"ready"/"failed"), currentCardName(번호, 저장된 이름)(예전 이름이면 지금 이름), loadCardData()(기다리기·재시도 겸용), loadDocxTemplate() |
 | `card-search` | `createCardSearch` + 순수 3종(createDefaultCardFilters, toggleFilterValue, activeFilterCount) | searchCards({ query, filters }), setLabel, 선택지 4종(formOptions, setGroups, costOptions, dpOptions), resetSearchCache(데이터 도착 시) |
@@ -309,6 +309,7 @@ GitHub 연결 후에는 `main` 브랜치 push → Vercel 자동 배포로 전환
 - 덱 버전 스냅샷 + 버전별 승률 — `save-deck-version`, `deck.versions`, `deckVersionRecords()`
 - 대회 라운드 전적 인라인 수정 — `renderTournamentCard()` 행별 ✎
 - 3대3 팀전 — 대전 유형에 `3대3 팀전`(`TEAM3_MATCH_TYPE`) 선택 시 매치 폼에 `내 자리(A/B/C, teamPosition)`·`팀 결과(teamResult, 내 결과와 별개)` 노출(`team3-mode` 클래스, `.team3-fields`). 자리는 대회당 고정 — `suggestedTeamPosition()`이 같은 대회 직전 3대3 라운드 자리를 이어받고 대회 변경 시 자동 세팅. 전적 카드 `.team3-badge`(팀 승/패·자리), 통계에 팀 승률(내 승률과 분리) 카드. 오늘 전적 공유 문장에 `team3ShareSummary()`로 '내 자리 + 팀 N승 M패' + 라운드별 '팀 승/패' 표기. `normalizeMatch`(store.js)가 teamResult/teamPosition 보존
+- 대회 종류 이름은 `대회 이름`과 `대전 유형` 양쪽에 문자열로 저장됨 — 이름을 고치면 `RESPACED_TYPES`(store.js)에 예전 이름을 넣어 저장된 기록도 새 이름으로 읽게 할 것(테이머배틀 → 테이머 배틀, 발매기념 → 발매 기념)
 - 대회별 토너먼트 컷 설정 — 대회 추가/수정 모달의 `topCut`(2 결승만/4/8/16/32/64/128강, 기본 4). 스위스 종료 후 토너먼트 라운드 라벨이 컷부터 자동 진행(`topCutLabels`/`tournamentTopCut`로 예: 128강→64강→…→4강→결승). `TOURNAMENT_CUT_OPTIONS`, `normalizeTournament`(store.js)가 보존
 - **대회일정 캘린더** — `events` 탭, `js/calendar.js`(월간격자·구글캘린더링크·.ics+알람), 관리자 공식 일정 CRUD(Supabase `tournament_events`), 지역 필터칩(보고 있는 달의 건수). 칸에는 대회 이름 대신 종류별 건수를 표시(`summarizeDay()`, 새 대회 종류는 `EVENT_KINDS`에 추가). 공식 일정은 보고 있는 달부터 받고, 지난달로 넘기면 모자란 만큼 더 받음(`loadTournamentEvents()`, `state.eventsFrom`)
 - **개인 일정(본인만 보임)** — 누구나 '내 일정' 추가(`add-personal-event`). `data.personalEvents`(per-user 블록, RLS·기기간 동기화, 로그아웃 시 localStorage)에 저장 → `allCalendarEvents()`가 공식+개인 합쳐 표시. 개인 일정은 금색 칩·'내 일정' 배지, 소유자만 편집/삭제. `normalizePersonalEvents`(store.js), `savePersonalEvent`/`deletePersonalEventById`(app.js), `state.eventModalKind`("personal"/"official")

@@ -98,13 +98,13 @@
   const BUILTIN_MATCH_TYPES = ["얼티미트컵", "초! 테이머 배틀", "레귤레이션 배틀", TEAM3_MATCH_TYPE];
   // 대회 추가 폼: 대회 이름을 직접 입력하는 대신 준비된 대회 종류에서 고른다.
   const BUILTIN_TOURNAMENT_TYPES = [
-    "테이머배틀",
+    "테이머 배틀",
     "초! 테이머 배틀",
     "얼티미트컵",
     "에볼루션컵",
     "레귤레이션 배틀",
     "매장 대표전",
-    "발매기념",
+    "발매 기념",
     "퇴직테",
     "WORLD",
     TEAM3_MATCH_TYPE,
@@ -503,6 +503,7 @@
     suggestedTeamPosition,
     suggestedRoundLabel,
     tournamentNextActionText,
+    usedMatchTypes,
   } = window.JJM.lookups.createLookups({
     getData: () => data,
     TOURNAMENT_FORMAT_OPTIONS,
@@ -2102,6 +2103,7 @@
       deckName,
       getDeck,
       getTournament,
+      usedMatchTypes,
       getFilteredMatches,
       matchFormatLabel,
       roundText,
@@ -2519,6 +2521,7 @@
       matchupBreakdownRows,
       matchupNoteRows,
       getDeck,
+      usedMatchTypes,
       selectedAttr,
       colorDots,
       shareScoreText,

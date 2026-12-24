@@ -30,8 +30,19 @@
       createDefaultData,
     } = deps;
 
+    // 띄어쓰기를 고치기 전 이름으로 저장된 기록도 지금 이름으로 읽는다. 대회 이름과 대전 유형이 같은 이름을 쓴다.
+    const RESPACED_TYPES = new Map([
+      ["테이머배틀", "테이머 배틀"],
+      ["발매기념", "발매 기념"],
+    ]);
+
+    function normalizeTournamentName(value) {
+      const name = String(value || "").trim();
+      return RESPACED_TYPES.get(name) || name;
+    }
+
     function normalizeMatchTypeName(value) {
-      const type = String(value || "").trim();
+      const type = normalizeTournamentName(value);
       return type === "스토어 대회" ? "매장 대표전" : type;
     }
 
@@ -90,7 +101,7 @@
       const format = TOURNAMENT_FORMAT_OPTIONS.some(([value]) => value === tournament.format) ? tournament.format : "mixed";
       return {
         id: tournament.id || uid("tournament"),
-        name: String(tournament.name || "").trim() || "이름 없는 대회",
+        name: normalizeTournamentName(tournament.name) || "이름 없는 대회",
         // 팀전 대회 여부(3대3 팀전 종류로 만든 대회). 매치 추가 시 자동으로 3대3 팀전이 된다.
         team3: Boolean(tournament.team3),
         date: String(tournament.date || fallbackDate),

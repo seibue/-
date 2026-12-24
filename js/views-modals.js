@@ -446,7 +446,7 @@
         BUILTIN_MATCH_TYPES.forEach((type) => {
           if (!matchTypeOptions.includes(type)) matchTypeOptions.push(type);
         });
-        // 대회 종류가 대전 유형 목록에 없으면(예: 에볼루션컵·발매기념) 추가해 기본 선택이 표시되게 한다.
+        // 대회 종류가 대전 유형 목록에 없으면(예: 에볼루션컵·발매 기념) 추가해 기본 선택이 표시되게 한다.
         if (selectedMatchType && !matchTypeOptions.includes(selectedMatchType)) matchTypeOptions.push(selectedMatchType);
         const selectedTeamResult = match?.teamResult || "win";
         const selectedTeamPosition = match?.teamPosition || suggestedTeamPosition(selectedTournamentId) || "A";

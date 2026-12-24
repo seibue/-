@@ -52,6 +52,12 @@
       return round ? `${tournament.name} · ${round}` : tournament.name;
     }
 
+    // 대전 유형 목록에 기록에만 있는 유형(대회에서 이어받은 종류 등)을 더한다. 통계와 필터에서 빠지지 않게 한다.
+    function usedMatchTypes() {
+      const { matchTypes, matches } = getData();
+      return [...new Set([...matchTypes, ...matches.map((match) => match.matchType)])];
+    }
+
     function sortedTournaments() {
       return [...getData().tournaments].sort((a, b) =>
         `${b.date || ""}${b.createdAt || ""}`.localeCompare(`${a.date || ""}${a.createdAt || ""}`)
@@ -108,6 +114,7 @@
     }
 
     return {
+      usedMatchTypes,
       getDeck,
       deckName,
       getTournament,

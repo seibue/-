@@ -27,6 +27,7 @@
       matchupBreakdownRows,
       matchupNoteRows,
       getDeck,
+      usedMatchTypes,
       selectedAttr,
       colorDots,
       shareScoreText,
@@ -76,7 +77,7 @@
       .map((deck) => ({ deck, stats: statsFromMatches(scoped.filter((match) => match.deckId === deck.id)) }))
       .filter((row) => row.stats.total > 0)
       .sort((a, b) => b.stats.total - a.stats.total);
-    const typeRows = getData().matchTypes
+    const typeRows = usedMatchTypes()
       .map((type) => {
         const total = scoped.filter((match) => match.matchType === type).length;
         return { type, total };

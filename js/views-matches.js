@@ -48,7 +48,7 @@
 
     return `
       <section>
-        <button class="primary-action" type="button" data-action="open-match">＋ 기록을 추가</button>
+        <button class="primary-action" type="button" data-action="open-match">＋ 기록 추가</button>
         <div class="toolbar">
           <div class="toolbar-main">
             <button class="control-button ${state.filtersOpen || hasActiveFilter ? "active" : ""}" type="button" data-action="toggle-filters" aria-expanded="${state.filtersOpen ? "true" : "false"}">
@@ -56,7 +56,7 @@
             </button>
             ${
               state.bulkMode && state.selected.size
-                ? `<button class="danger-button" type="button" data-action="delete-selected">${state.selected.size}개 삭제</button>`
+                ? `<button class="danger-button" type="button" data-action="delete-selected">${state.selected.size}건 삭제</button>`
                 : ""
             }
           </div>
@@ -166,7 +166,7 @@
         <div class="empty-icon pixel-card" aria-hidden="true"><span></span></div>
         <div class="empty-title">${filtered ? "조건에 맞는 기록이 없습니다" : "기록이 없습니다"}</div>
         <div class="empty-copy">${
-          filtered ? "필터를 바꾸거나 초기화해 주세요" : "「기록을 추가」에서 대전을 기록해 보세요"
+          filtered ? "필터를 바꾸거나 초기화해 주세요." : "'기록 추가'에서 대전을 기록해 보세요."
         }</div>
         <div class="empty-actions">
           ${

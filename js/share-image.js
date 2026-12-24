@@ -651,7 +651,7 @@
             return false;
           }
         } else if (notify) {
-          notifyToast("카드 이미지 준비 완료", `${cards.length}종 카드 이미지를 확인했습니다.`, "success", 1600);
+          notifyToast("카드 이미지 준비 완료", `카드 이미지 ${cards.length}종을 확인했습니다.`, "success", 1600);
         }
         const canvas = document.createElement("canvas");
         const layout = options.layout || state.deckImageLayout || "x";
@@ -720,7 +720,7 @@
         return;
       }
       copyDailyShareText();
-      notifyToast("팝업이 차단됨", "공유문을 복사했으니 X에 붙여넣어 주세요.", "info");
+      notifyToast("팝업이 차단됨", "공유 문구를 복사했으니 X에 붙여넣어 주세요.", "info");
     }
 
     // 공개 API (app.js가 직접 호출하는 진입점) + drawDailyShareImage(향후 사용 대비 노출)

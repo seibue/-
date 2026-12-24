@@ -88,7 +88,7 @@
     return `
       <article class="settings-card">
         <h2 class="settings-title">문의하기</h2>
-        <div class="mini-text">앱을 쓰면서 불편한 점이나 버그, 건의사항이 있으면 운영자 X(트위터)로 알려 주세요. 프로필에서 DM 또는 멘션으로 문의할 수 있습니다.</div>
+        <div class="mini-text">앱을 쓰면서 불편한 점이나 버그, 건의 사항이 있으면 운영자 X(트위터)로 알려 주세요. 프로필에서 DM 또는 멘션으로 문의할 수 있습니다.</div>
         <div class="backup-row">
           <a class="control-button active" href="https://x.com/Jindory_K_YP" target="_blank" rel="noopener noreferrer" style="display: grid; place-items: center; text-decoration: none;">X로 문의하기 (@Jindory_K_YP)</a>
         </div>
@@ -110,7 +110,7 @@
           <h2 class="settings-title">처음 시작 가이드</h2>
           <span class="sync-badge ok">첫 사용자용</span>
         </div>
-        <div class="mini-text">처음 보이는 샘플 덱과 전적은 화면 구성을 보여주기 위한 예시입니다. '샘플 지우기'로 한 번에 정리할 수 있습니다(내 데이터는 유지).</div>
+        <div class="mini-text">처음 보이는 샘플 덱과 전적은 화면 구성을 보여 주기 위한 예시입니다. '샘플 지우기'로 한 번에 정리할 수 있습니다(내 데이터는 유지).</div>
         <div class="guide-steps">
           ${steps
             .map(
@@ -288,7 +288,7 @@
     const mappingHtml =
       aegisDeckNames.length && myDecks.length
         ? `<div class="aegis-map">
-            <div class="mini-text" style="margin-top:8px"><strong>내 덱 연결</strong> — Aegis 덱을 전적몬 덱에 연결하면 기존·앞으로의 전적에 자동 적용됩니다.</div>
+            <div class="mini-text" style="margin-top:8px"><strong>내 덱 연결</strong>: Aegis 덱을 전적몬 덱에 연결하면 이미 기록된 전적과 앞으로의 전적에 자동으로 적용됩니다.</div>
             ${aegisDeckNames
               .map(
                 (name) => `
@@ -311,7 +311,7 @@
           <h2 class="settings-title">Aegis 연동 (자동 전적)</h2>
           <span class="sync-badge ${token ? "ok" : "offline"}">${token ? "연동됨" : "설정 전"}</span>
         </div>
-        <div class="mini-text">Aegis 매치가 끝나면 <strong>승/패 + 상대 아키타입</strong>이 이 전적에 자동으로 기록됩니다.</div>
+        <div class="mini-text">Aegis 매치가 끝나면 <strong>승패와 상대 아키타입</strong>이 전적몬에 자동으로 기록됩니다.</div>
         ${
           signedIn
             ? token
@@ -322,10 +322,10 @@
                  <ol class="aegis-steps mini-text">
                    <li><a href="https://www.tampermonkey.net/" target="_blank" rel="noopener">Tampermonkey</a> 확장 설치 (크롬)</li>
                    <li>크롬 <code>chrome://extensions</code> → <strong>개발자 모드</strong> ON → Tampermonkey <strong>세부정보 → "사용자 스크립트 허용"</strong> ON</li>
-                   <li><a href="${scriptUrl}" target="_blank" rel="noopener"><strong>연동 스크립트 설치</strong></a> (토큰 자동 포함 · 붙여넣기 불필요) → Tampermonkey 설치창에서 "설치"</li>
-                   <li>Aegis에 로그인한 채로 두면 끝 — 매치가 자동 기록됩니다</li>
+                   <li><a href="${scriptUrl}" target="_blank" rel="noopener"><strong>연동 스크립트 설치</strong></a> (토큰이 들어 있어 붙여넣지 않아도 됩니다) → Tampermonkey 설치 창에서 "설치"</li>
+                   <li>Aegis에 로그인해 두면 매치가 자동으로 기록됩니다.</li>
                  </ol>
-                 <div class="mini-text" style="color:var(--muted-2)">※ 설치 링크에 본인 토큰이 포함돼 있어요(본인 전용). 이후 스크립트는 자동 업데이트됩니다.</div>
+                 <div class="mini-text" style="color:var(--muted-2)">※ 설치 링크에 본인 토큰이 포함돼 있습니다(본인 전용). 이후 스크립트는 자동 업데이트됩니다.</div>
                  ${mappingHtml}
                  <div class="backup-row"><button class="control-button" type="button" data-action="generate-aegis-token">토큰 재발급(기존 무효화)</button></div>`
               : `<div class="backup-row"><button class="primary-action compact" type="button" data-action="generate-aegis-token">연동 토큰 발급</button></div>`
@@ -343,7 +343,7 @@
           <h2 class="settings-title">앱 설치</h2>
           <span class="sync-badge ${installed ? "ok" : "offline"}">${installed ? "설치됨" : "선택 가능"}</span>
         </div>
-        <div class="mini-text">${installed ? "홈 화면 앱 모드로 실행 중입니다." : "휴대폰·태블릿·PC 홈 화면에 전적몬을 앱처럼 추가할 수 있습니다."}</div>
+        <div class="mini-text">${installed ? "홈 화면 앱 모드로 실행 중입니다." : "휴대폰, 태블릿, PC의 홈 화면에 전적몬을 앱처럼 추가할 수 있습니다."}</div>
         ${
           installed
             ? ""
@@ -352,7 +352,7 @@
                   state.installPrompt
                     ? ""
                     : `<div class="install-guide">
-                  <div class="mini-text">버튼을 눌러도 설치 창이 뜨지 않으면, 이 브라우저는 자동 설치를 지원하지 않는 것이니 아래 방법으로 직접 추가하세요.</div>
+                  <div class="mini-text">버튼을 눌러도 설치 창이 뜨지 않으면 자동 설치를 지원하지 않는 브라우저입니다. 아래 방법으로 직접 추가해 주세요.</div>
                   <div class="install-guide-row"><strong>크롬 (안드로이드)</strong><span>우측 상단 메뉴 <b>⋮</b> → <b>앱 설치</b> 또는 <b>홈 화면에 추가</b></span></div>
                   <div class="install-guide-row"><strong>삼성 인터넷 (갤럭시)</strong><span>하단/우측 메뉴 <b>≡</b> → <b>현재 페이지 추가</b> → <b>홈 화면</b></span></div>
                   <div class="install-guide-row"><strong>아이폰·아이패드 (사파리)</strong><span>공유 <b>⬆︎</b> → <b>홈 화면에 추가</b></span></div>

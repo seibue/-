@@ -63,11 +63,11 @@ function tooMany(response, rl, apiVersion) {
   if (typeof response.status === "function") {
     response.status(429);
     Object.entries(headers).forEach(([k, v]) => response.setHeader(k, v));
-    response.send(`요청이 너무 많습니다. ${rl.retryAfterSec}초 후 다시 시도하세요. ${apiVersion || ""}`.trim());
+    response.send(`요청이 너무 많습니다. ${rl.retryAfterSec}초 후 다시 시도해 주세요. ${apiVersion || ""}`.trim());
     return;
   }
   response.writeHead(429, headers);
-  response.end(`요청이 너무 많습니다. ${rl.retryAfterSec}초 후 다시 시도하세요. ${apiVersion || ""}`.trim());
+  response.end(`요청이 너무 많습니다. ${rl.retryAfterSec}초 후 다시 시도해 주세요. ${apiVersion || ""}`.trim());
 }
 
 const ALERT_THROTTLE_MS = 5 * 60_000;

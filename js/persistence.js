@@ -84,7 +84,7 @@
       };
     }
 
-    function saveRecoveryPoint(snapshot = getData(), reason = "변경 전 복구 지점") {
+    function saveRecoveryPoint(snapshot = getData(), reason = "변경 전") {
       try {
         const payload = {
           reason,
@@ -105,9 +105,9 @@
         notifyToast("복구 지점 없음", "아직 저장된 복구 지점이 없습니다.", "info");
         return;
       }
-      if (!confirm(`${point.reason || "최근 복구 지점"}으로 데이터를 되돌릴까요?\n\n현재 데이터는 새 복구 지점으로 보관됩니다.`)) return;
+      if (!confirm(`${point.reason || "저장된"} 상태로 데이터를 되돌릴까요?\n\n현재 데이터는 새 복구 지점으로 보관됩니다.`)) return;
       const current = cloneDataSnapshot();
-      saveRecoveryPoint(current, "복구 적용 전 데이터");
+      saveRecoveryPoint(current, "복구 적용 전");
       setData(cloneDataSnapshot(point.data));
       state.selected.clear();
       state.cloudConflict = null;

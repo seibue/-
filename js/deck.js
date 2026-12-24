@@ -88,7 +88,7 @@
       // 카탈로그에서 추가할 때(allowMissingLevel)는 Lv 미입력을 허용한다. 수동 입력은 기존대로 요구.
       const needsLevel = (type === "digimon" || type === "digiEgg") && !options.allowMissingLevel;
       if (!cardNumber || !name || (needsLevel && !level)) {
-        alert(needsLevel ? "카드 넘버, Lv, 카드 이름을 모두 입력해 주세요." : "카드 넘버와 카드 이름을 입력해 주세요.");
+        alert(needsLevel ? "카드 번호, Lv, 카드 이름을 모두 입력해 주세요." : "카드 번호와 카드 이름을 입력해 주세요.");
         return false;
       }
 
@@ -97,7 +97,7 @@
         const maxTotalForExisting = availableCopiesForCard(state.deckDraftCards, { ...existing, type }, existing.id);
         const available = Math.max(0, maxTotalForExisting - (Number(existing.count) || 0));
         if (available <= 0) {
-          alert("덱 제한에 걸려 더 추가할 수 없습니다. 같은 카드 넘버 4장, 일반 덱 50장, 디지타마 5장 제한을 확인해 주세요.");
+          alert("덱 제한에 걸려 더 추가할 수 없습니다. 같은 카드 번호 4장, 메인 덱 50장, 디지타마 5장 제한을 확인해 주세요.");
           return false;
         }
         if (count > available) alert(`덱 제한 때문에 ${available}장만 추가됩니다.`);
@@ -111,7 +111,7 @@
       const nextCard = { id: uid("card"), cardNumber, level, name, count, type };
       const available = availableCopiesForCard(state.deckDraftCards, nextCard);
       if (available <= 0) {
-        alert(type === "digiEgg" ? "디지타마는 최대 5장까지 구성할 수 있습니다." : "일반 덱은 최대 50장까지 구성할 수 있습니다.");
+        alert(type === "digiEgg" ? "디지타마는 최대 5장까지 구성할 수 있습니다." : "메인 덱은 최대 50장까지 구성할 수 있습니다.");
         return false;
       }
       if (count > available) alert(`덱 제한 때문에 ${available}장만 추가됩니다.`);

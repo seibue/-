@@ -23,9 +23,9 @@
   ];
   const SORTS = [
     ["catalog", "기본 순서"],
-    ["number", "카드번호순"],
+    ["number", "카드 번호순"],
     ["latest", "최신 번호 우선"],
-    ["level", "Lv 낮은순"],
+    ["level", "Lv 낮은 순"],
     ["name", "이름순"],
   ];
 

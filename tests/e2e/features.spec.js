@@ -44,7 +44,7 @@ test("개인 일정: 추가하면 캘린더에 금색 칩으로 표시된다", a
 
   const form = page.locator("#event-form");
   await expect(form).toBeVisible();
-  await expect(page.getByText("나만 보이는 개인 일정")).toBeVisible();
+  await expect(page.getByText("나만 볼 수 있는 개인 일정")).toBeVisible();
   await form.locator('input[name="title"]').fill("e2e 개인 연습");
   // 날짜=오늘, 시간=10:00 기본값 사용
   await page.locator('button[type="submit"][form="event-form"], #event-form button[type="submit"]').first().click();

@@ -328,7 +328,7 @@
       if (!cloudClient) return;
       const saved = await saveCloudData();
       if (state.cloudConflict) {
-        alert("다른 기기의 변경이 감지되어 로그아웃 전에 동기화 선택이 필요합니다.");
+        alert("다른 기기에서 바뀐 데이터가 있습니다. '클라우드 적용'과 '이 기기 유지' 중 하나를 고른 뒤 로그아웃해 주세요.");
         return;
       }
       if (!saved && state.cloudError) return;

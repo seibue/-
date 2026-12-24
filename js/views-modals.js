@@ -90,7 +90,7 @@
         const endVal = end && !Number.isNaN(end.getTime()) ? localTimeStr(end) : "";
         const body = `
           <form class="form-grid" id="event-form">
-            ${isPersonal ? `<p class="mini-text">🔒 나만 보이는 개인 일정입니다.</p>` : ""}
+            ${isPersonal ? `<p class="mini-text">🔒 나만 볼 수 있는 개인 일정입니다.</p>` : ""}
             <label class="field">
               <span>${isPersonal ? "일정 이름" : "대회 이름"}</span>
               <input class="input" name="title" value="${escapeHTML(ev?.title || "")}" placeholder="${isPersonal ? "예: 친구와 듀얼, 대회 신청 마감" : "예: 6월 매장 대표전"}" autocomplete="off" required />
@@ -214,7 +214,7 @@
             ${effectBlocks}
             <dl>
               ${[
-                ["카드번호", card.no],
+                ["카드 번호", card.no],
                 ["종류", cardTypeLabel(card.type)],
                 ["Lv", card.level || "-"],
                 ["색상", cardColorText(card) || "-"],
@@ -322,7 +322,7 @@
             </label>
             <label class="field import-name-field">
               <span>덱 이름</span>
-              <input class="input" name="name" placeholder="비워두면 파일/텍스트 이름을 사용합니다" />
+              <input class="input" name="name" placeholder="비워 두면 파일이나 텍스트의 이름을 사용합니다" />
             </label>
             <label class="field">
               <span>덱 리스트</span>
@@ -333,8 +333,8 @@
               <input class="input" type="file" accept=".json,.txt,application/json,text/plain" data-deck-import-file />
             </label>
             <div class="import-hint">
-              전적몬 JSON, <strong>매수 (카드번호)</strong>, <strong>매수 카드번호 이름</strong>, 디프로의 <strong>매수 영어카드명 카드번호</strong> 형식을 가져올 수 있습니다.
-              내장 DB에 없는 카드번호는 공개 카드 API로 이름, Lv, 종류를 자동 확인합니다.
+              전적몬 JSON 파일과 <strong>4 (BT13-007)</strong>, <strong>4 ST1-03 아구몬</strong>, <strong>4 Koromon BT12-003</strong>(디프로) 형식을 가져올 수 있습니다.
+              내장 DB에 없는 카드 번호는 공개 카드 API로 이름, Lv, 종류를 자동으로 확인합니다.
             </div>
             <div class="import-hint version-up-hint">기존 덱을 고르면 그 덱의 구성을 이 코드로 교체하고 새 버전(v번호)으로 기록합니다.</div>
           </form>
@@ -369,7 +369,7 @@
                   .join("")}
               </select>
             </label>
-            <p class="mini-text">팀전 대회를 고르면 이 대회의 전적을 추가할 때 대전 유형이 자동으로 3대3 팀전(내 자리·팀 결과)이 됩니다.</p>
+            <p class="mini-text">팀전 대회를 고르면 이 대회의 전적을 추가할 때 대전 유형이 자동으로 3대3 팀전(내 자리, 팀 결과)이 됩니다.</p>
             <div class="form-row">
               <label class="field">
                 <span>날짜</span>
@@ -399,7 +399,7 @@
             </label>
             <label class="field">
               <span>메모</span>
-              <textarea class="textarea" name="memo" placeholder="대회 진행 방식, 참가 인원, 특이사항">${escapeHTML(tournament?.memo || "")}</textarea>
+              <textarea class="textarea" name="memo" placeholder="대회 진행 방식, 참가 인원, 특이 사항">${escapeHTML(tournament?.memo || "")}</textarea>
             </label>
           </form>
         `;
@@ -532,10 +532,10 @@
                 ? `<div class="match-helper-card">
                     <strong>${escapeHTML(selectedTournament.name)}</strong>
                     <span>
-                      현재 ${selectedTournamentProgress?.swissCount || 0}스위스 / ${selectedTournamentProgress?.topCount || 0}토너먼트 ·
+                      현재 스위스 ${selectedTournamentProgress?.swissCount || 0}R · 토너먼트 ${selectedTournamentProgress?.topCount || 0}R ·
                       추천 ${escapeHTML(selectedRoundLabel || "직접 입력")}
                     </span>
-                    <span>스위스는 승/패만, 토너먼트는 세트 스코어로 기록하면 공유문이 깔끔해집니다.</span>
+                    <span>스위스는 승패만, 토너먼트는 세트 스코어로 기록하면 공유 문구가 깔끔합니다.</span>
                   </div>`
                 : ""
             }
@@ -627,7 +627,7 @@
             </div>
             <div class="form-row team3-fields">
               <div class="field">
-                <span>내 자리 <small class="mini-note">대회당 고정·자동 채움</small></span>
+                <span>내 자리 <small class="mini-note">대회마다 같은 자리로 자동 입력</small></span>
                 <div class="segmented-control team3-position-control">
                   ${TEAM_POSITION_OPTIONS.map(
                     (pos) => `
@@ -657,7 +657,7 @@
             </div>
             <label class="field">
               <span>메모</span>
-              <textarea class="textarea" name="memo" placeholder="핵심 플레이, 실수, 사이드 계획 등을 적어두세요">${escapeHTML(match?.memo || "")}</textarea>
+              <textarea class="textarea" name="memo" placeholder="핵심 플레이, 실수, 사이드 계획 등을 적어 두세요">${escapeHTML(match?.memo || "")}</textarea>
             </label>
           </form>
         `;
@@ -773,7 +773,7 @@
           return `
             <div class="builder-empty">
               <strong>검색 결과가 없습니다.</strong>
-              <span>카드 번호는 BT13-111, bt13 111처럼 입력해도 찾을 수 있습니다.</span>
+              <span>단어를 줄이거나 상세 조건을 풀어 보세요. 카드 번호는 bt13 111처럼 입력해도 됩니다.</span>
               <button class="control-button" type="button" data-action="clear-deck-search">검색 초기화</button>
             </div>
           `;
@@ -860,7 +860,7 @@
           <details class="manual-card-panel">
             <summary>직접 입력</summary>
             <div class="builder-add">
-              <input class="input" data-new-card-number placeholder="카드 넘버" autocomplete="off" inputmode="text" pattern="[A-Za-z0-9-]*" />
+              <input class="input" data-new-card-number placeholder="카드 번호" autocomplete="off" inputmode="text" pattern="[A-Za-z0-9-]*" />
               <input class="input" data-new-card-level placeholder="Lv" autocomplete="off" inputmode="numeric" pattern="[0-9]" maxlength="1" />
               <input class="input wide-field" data-new-card-name placeholder="카드 이름" autocomplete="off" />
               <select class="select" data-new-card-type aria-label="카드 종류">

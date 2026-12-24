@@ -58,7 +58,7 @@
           <h2 class="settings-title">메타 대시보드</h2>
           <span class="sync-badge ok">테스트 플레이 제외</span>
         </div>
-        <div class="mini-text">선택한 기간에 가장 많이 만난 상대 덱과 승률입니다. 무엇을 대비해 덱을 짤지 참고하세요.</div>
+        <div class="mini-text">선택한 기간에 가장 많이 만난 상대 덱과 승률입니다. 덱을 짤 때 참고해 주세요.</div>
         <div class="bar-list">
           ${metaRows
             .map((row) => renderBar(`vs ${row.opponent}`, `${row.total}전 · ${row.wins}승 ${row.losses}패${row.draws ? ` ${row.draws}무` : ""} · 승률 ${row.rate}%`, row.rate))
@@ -156,8 +156,8 @@
               ${
                 playOrderTotal
                   ? `<div class="settings-card" style="margin-top: 12px;">
-                      <h2 class="settings-title">선공 / 후공 승률</h2>
-                      <div class="mini-text">선공·후공을 기록한 대전 기준 · ${playOrderTotal}전</div>
+                      <h2 class="settings-title">선후공 승률</h2>
+                      <div class="mini-text">선후공을 기록한 대전 기준 · ${playOrderTotal}전</div>
                       <div class="bar-list">
                         ${renderBar(`선공 (${firstStats.total}전)`, `승률 ${firstStats.rate}% · ${firstStats.wins}승 ${firstStats.losses}패${firstStats.draws ? ` ${firstStats.draws}무` : ""}`, firstStats.rate)}
                         ${renderBar(`후공 (${secondStats.total}전)`, `승률 ${secondStats.rate}% · ${secondStats.wins}승 ${secondStats.losses}패${secondStats.draws ? ` ${secondStats.draws}무` : ""}`, secondStats.rate)}
@@ -174,8 +174,8 @@
                 <div class="empty-title">${statsPeriodFromValue(state.statsPeriod) === "all" ? "아직 통계가 없습니다" : "이 기간에 전적이 없습니다"}</div>
                 <div class="empty-copy">${
                   statsPeriodFromValue(state.statsPeriod) === "all"
-                    ? "전적을 추가하면 승률과 덱별 기록이 표시됩니다"
-                    : "다른 기간을 선택하거나 전적을 추가해 주세요"
+                    ? "전적을 추가하면 승률과 덱별 기록이 표시됩니다."
+                    : "다른 기간을 선택하거나 전적을 추가해 주세요."
                 }</div>
               </div>
             `
@@ -342,7 +342,7 @@
                               `
                             )
                             .join("")
-                        : `<div class="matchup-note"><strong>기록 누적 중</strong><span>상대 기록이 더 쌓이면 선후공 차이나 조정 후보를 자동으로 보여줍니다.</span></div>`
+                        : `<div class="matchup-note"><strong>기록 누적 중</strong><span>상대 기록이 더 쌓이면 선후공 차이나 조정 후보를 자동으로 보여 줍니다.</span></div>`
                     }
                   </div>
                 </section>

@@ -221,7 +221,7 @@
           getData().settings = { ...(getData().settings || {}), aegisToken: token };
           saveData();
           saveCloudData({ notify: false }); // 엔드포인트가 토큰으로 사용자를 찾으려면 클라우드에 올려야 함
-          notifyToast("Aegis 연동 토큰 발급", "토큰을 복사해 연동 스크립트에 붙여넣으세요.", "success");
+          notifyToast("Aegis 연동 토큰 발급", "토큰을 복사해 연동 스크립트에 붙여넣어 주세요.", "success");
           render();
           return;
         }
@@ -232,7 +232,7 @@
             navigator.clipboard.writeText(token);
             notifyToast("복사됨", "연동 토큰을 클립보드에 복사했습니다.", "success", 1600);
           } catch (_) {
-            notifyToast("복사 실패", "토큰을 길게 눌러 직접 복사하세요.", "warning");
+            notifyToast("복사 실패", "토큰을 길게 눌러 직접 복사해 주세요.", "warning");
           }
           return;
         }
@@ -287,7 +287,7 @@
             getData().matches.filter((match) => isSample(match.id)).length +
             getData().tournaments.filter((tournament) => isSample(tournament.id)).length;
           if (!sampleCount) return;
-          if (!confirm(`샘플 덱·전적·대회 ${sampleCount}개를 지울까요?\n\n내가 만든 데이터는 그대로 유지됩니다.`)) return;
+          if (!confirm(`샘플 덱, 전적, 대회 ${sampleCount}개를 지울까요?\n\n내가 만든 데이터는 그대로 유지됩니다.`)) return;
           const snapshot = cloneDataSnapshot();
           saveRecoveryPoint(snapshot, "샘플 데이터 삭제 전");
           getData().decks = getData().decks.filter((deck) => !isSample(deck.id));
@@ -295,7 +295,7 @@
           getData().tournaments = getData().tournaments.filter((tournament) => !isSample(tournament.id));
           getData().settings = { ...(getData().settings || {}), demoData: false };
           saveData();
-          notifyUndo("샘플 데이터 삭제됨", snapshot, `${sampleCount}개 샘플을 되돌릴 수 있습니다.`);
+          notifyUndo("샘플 데이터 삭제됨", snapshot, `샘플 ${sampleCount}개를 되돌릴 수 있습니다.`);
           render();
           return;
         }
@@ -376,7 +376,7 @@
         }
         if (action === "delete-tournament") {
           const tournament = getTournament(target.dataset.id);
-          if (tournament && confirm(`「${tournament.name}」 대회를 삭제할까요? 연결된 전적은 유지하고 대회 연결만 해제됩니다.`)) {
+          if (tournament && confirm(`「${tournament.name}」 대회를 삭제할까요? 연결된 전적은 그대로 남고 대회 연결만 해제됩니다.`)) {
             const snapshot = cloneDataSnapshot();
             saveRecoveryPoint(snapshot, "대회 삭제 전");
             getData().tournaments = getData().tournaments.filter((item) => item.id !== tournament.id);
@@ -384,7 +384,7 @@
               match.tournamentId === tournament.id ? { ...match, tournamentId: "", roundStage: "none", roundLabel: "" } : match
             );
             saveData();
-            notifyUndo("대회 삭제됨", snapshot, `"${tournament.name}" 대회를 되돌릴 수 있습니다.`);
+            notifyUndo("대회 삭제됨", snapshot, `「${tournament.name}」 대회를 되돌릴 수 있습니다.`);
             render();
           }
           return;
@@ -563,7 +563,7 @@
             saveRecoveryPoint(snapshot, "덱 삭제 전");
             getData().decks = getData().decks.filter((item) => item.id !== deck.id);
             saveData();
-            notifyUndo("덱 삭제됨", snapshot, `"${deck.name}" 덱을 되돌릴 수 있습니다.`);
+            notifyUndo("덱 삭제됨", snapshot, `「${deck.name}」 덱을 되돌릴 수 있습니다.`);
             render();
           }
           return;
@@ -764,14 +764,14 @@
           return;
         }
         if (action === "delete-selected") {
-          if (state.selected.size && confirm(`${state.selected.size}개의 전적을 삭제할까요?`)) {
+          if (state.selected.size && confirm(`전적 ${state.selected.size}건을 삭제할까요?`)) {
             const snapshot = cloneDataSnapshot();
             saveRecoveryPoint(snapshot, "전적 일괄 삭제 전");
             const count = state.selected.size;
             getData().matches = getData().matches.filter((match) => !state.selected.has(match.id));
             state.selected.clear();
             saveData();
-            notifyUndo("전적 삭제됨", snapshot, `${count}개의 전적을 되돌릴 수 있습니다.`);
+            notifyUndo("전적 삭제됨", snapshot, `전적 ${count}건을 되돌릴 수 있습니다.`);
             render();
           }
           return;
@@ -787,7 +787,7 @@
             saveRecoveryPoint(snapshot, "대전 유형 삭제 전");
             getData().matchTypes = getData().matchTypes.filter((item) => item !== type);
             saveData();
-            notifyUndo("대전 유형 삭제됨", snapshot, `"${type}" 유형을 되돌릴 수 있습니다.`);
+            notifyUndo("대전 유형 삭제됨", snapshot, `「${type}」 유형을 되돌릴 수 있습니다.`);
             render();
           }
           return;
@@ -884,8 +884,8 @@
           const readiness = deckReadiness(cards);
           if (readiness.level !== "ready") {
             const message = cards.length
-              ? `${deck.name} 덱은 아직 제출 기준이 아닙니다.\n${readiness.detail}\n\n그래도 이 덱으로 전적을 저장할까요?`
-              : `${deck.name} 덱에 카드가 없습니다.\n카드별 승률과 덱 이미지 품질이 제한될 수 있습니다.\n\n그래도 저장할까요?`;
+              ? `${deck.name} 덱은 아직 제출 기준을 채우지 못했습니다.\n${readiness.detail}\n\n그래도 이 덱으로 전적을 저장할까요?`
+              : `${deck.name} 덱에 카드가 없습니다.\n카드별 승률과 덱 이미지가 제대로 나오지 않을 수 있습니다.\n\n그래도 저장할까요?`;
             if (!confirm(message)) return false;
           }
         }
@@ -957,7 +957,7 @@
           return !normalizeCardNumber(card.cardNumber) || !String(card.name || "").trim() || (needsLevel && !normalizeLevel(card.level));
         });
         if (hasIncompleteCard) {
-          alert("카드 필수 정보가 비어 있는 카드가 있습니다. 디지몬/디지타마는 Lv까지 입력해 주세요.");
+          alert("필수 정보가 비어 있는 카드가 있습니다. 디지몬/디지타마는 Lv까지 입력해 주세요.");
           return;
         }
         const overLimit = cardNumberOverLimit(state.deckDraftCards);

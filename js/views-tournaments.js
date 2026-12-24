@@ -41,7 +41,7 @@
             : `<div class="empty-state">
                 <div class="empty-icon pixel-bars"></div>
                 <h2>아직 대회 기록이 없습니다</h2>
-                <p>매장 대표전처럼 스위스와 토너먼트가 섞인 날은 대회부터 만들고 라운드별 전적을 연결해보세요.</p>
+                <p>매장 대표전처럼 스위스와 토너먼트가 섞인 날은 대회부터 만들고 라운드별 전적을 연결해 보세요.</p>
                 <div class="empty-actions">
                   <button class="primary-action compact" type="button" data-action="open-tournament">대회 추가</button>
                   <button class="control-button" type="button" data-action="open-match">전적 먼저 기록</button>
@@ -67,7 +67,7 @@
           <span class="${latestTournament ? "done" : ""}"><strong>1</strong>대회 생성</span>
           <span class="${latestTournament && tournamentMatches(latestTournament.id).some((match) => match.roundStage === "swiss") ? "done" : ""}"><strong>2</strong>스위스 기록</span>
           <span class="${latestTournament && tournamentMatches(latestTournament.id).some((match) => match.roundStage === "top") ? "done" : ""}"><strong>3</strong>토너먼트 기록</span>
-          <span class="${latestTournament && tournamentMatches(latestTournament.id).length ? "done" : ""}"><strong>4</strong>공유문 생성</span>
+          <span class="${latestTournament && tournamentMatches(latestTournament.id).length ? "done" : ""}"><strong>4</strong>공유 문구 생성</span>
         </div>
         <div class="starter-actions">
           <button class="primary-action compact" type="button" data-action="${latestTournament ? "open-match-for-tournament" : "open-tournament"}"${

@@ -188,7 +188,7 @@
               <div class="home-quick-item"><span>덱</span><strong>${escapeHTML(defaults.deckId ? deckName(defaults.deckId) : "덱 선택")}</strong></div>
               <div class="home-quick-item"><span>상대</span><strong>${escapeHTML(defaults.opponent || "상대 입력")}</strong></div>
               <div class="home-quick-item"><span>유형</span><strong>${escapeHTML(defaults.matchType || getData().matchTypes[0] || "대전")}</strong></div>
-              <div class="home-quick-item"><span>선/후공</span><strong>${escapeHTML(playOrderLabel(defaults.playOrder || "unknown"))}</strong></div>
+              <div class="home-quick-item"><span>선후공</span><strong>${escapeHTML(playOrderLabel(defaults.playOrder || "unknown"))}</strong></div>
               <button class="primary-action home-action full" type="button" data-action="open-match">기록 추가</button>
             </div>
           </article>
@@ -256,7 +256,7 @@
         <div class="home-panel-head">
           <div>
             <h2>처음이라면 이 순서로 시작</h2>
-            <p class="mini-text">샘플 데이터는 화면을 보여주기 위한 예시입니다. 내 기록을 시작할 준비가 되면 '샘플 지우기'로 한 번에 정리할 수 있어요.</p>
+            <p class="mini-text">샘플 데이터는 화면을 보여 주기 위한 예시입니다. 내 기록을 시작할 준비가 되면 '샘플 지우기'로 한 번에 정리할 수 있습니다.</p>
           </div>
           <span class="home-chip">가이드</span>
         </div>

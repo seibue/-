@@ -190,7 +190,7 @@
     ["home", "홈"],
     ["matches", "전적 기록"],
     ["tournaments", "대회 기록"],
-    ["events", "대회일정"],
+    ["events", "대회 일정"],
     ["decks", "덱 관리"],
     ["stats", "통계"],
   ];
@@ -665,7 +665,7 @@
           id: redDeckId,
           name: "샘플: 레드 오메가",
           colors: ["red", "white"],
-          note: "처음 사용자를 위한 예시 덱입니다. 수정하거나 삭제해도 괜찮습니다.",
+          note: "처음 쓰는 분을 위한 예시 덱입니다. 수정하거나 삭제해도 괜찮습니다.",
           cards: redCards,
           createdAt,
           updatedAt: createdAt,
@@ -674,7 +674,7 @@
           id: blueDeckId,
           name: "샘플: 블루 메탈가루몬",
           colors: ["blue"],
-          note: "덱 구축, 카드별 승률, 매치업 통계를 보여주기 위한 샘플입니다.",
+          note: "덱 구축, 카드별 승률, 매치업 통계를 보여 주기 위한 샘플입니다.",
           cards: blueCards,
           createdAt,
           updatedAt: createdAt,
@@ -731,7 +731,7 @@
           deckId: redDeckId,
           date: "2026-05-14",
           matchType: "친선전",
-          opponent: "로얄나이츠",
+          opponent: "로얄 나이츠",
           result: "win",
           playOrder: "first",
           memo: "오메가몬 라인이 잘 이어진 샘플 경기.",
@@ -749,7 +749,7 @@
           opponent: "샤인그레이몬",
           result: "draw",
           playOrder: "unknown",
-          memo: "무승부도 승률 계산에 포함되는지 보여주는 샘플.",
+          memo: "무승부도 승률 계산에 포함되는지 보여 주는 샘플.",
           cardIds: ["sample-red-bt20017", "sample-red-bt20021"],
           cardNames: ["제스몬", "제스몬GX ACE"],
           cardNumbers: ["BT20-017", "BT20-021"],
@@ -782,7 +782,7 @@
           roundStage: "swiss",
           roundLabel: "R2",
           playOrder: "first",
-          memo: "알포스브이드라몬으로 tempo를 잡은 샘플.",
+          memo: "알포스브이드라몬으로 템포를 잡은 샘플.",
           cardIds: ["sample-blue-st804", "sample-blue-st810", "sample-blue-st811"],
           cardNames: ["브이몬", "알포스브이드라몬", "알포스세이버"],
           cardNumbers: ["ST8-04", "ST8-10", "ST8-11"],
@@ -794,7 +794,7 @@
           deckId: blueDeckId,
           date: "2026-05-16",
           matchType: "친선전",
-          opponent: "로얄나이츠",
+          opponent: "로얄 나이츠",
           result: "win",
           playOrder: "second",
           memo: "카드별 승률을 확인하기 위한 샘플 기록.",
@@ -930,7 +930,7 @@
   // 검색어 없이 상세 조건만으로도 찾을 수 있다.
   function renderHomeCardSearchResults() {
     if (!state.homeCardSearch.trim() && !activeFilterCount(state.homeCardFilters)) {
-      return `<div class="home-card-search-hint">이름, 번호, 효과로 찾습니다. 띄어쓰기로 조건을 더할 수 있습니다. 예: 레드 아구몬, bt21 블로커, ㅇㄱㅁ</div>`;
+      return `<div class="home-card-search-hint">이름, 번호, 효과, 초성으로 찾습니다. 띄어 쓴 단어가 모두 맞는 카드만 나옵니다. 예: 레드 아구몬, bt21 블로커, ㅇㄱㅁ</div>`;
     }
     const cards = searchCards(cardSearchRequest("home"));
     if (!cards.length) {
@@ -1049,7 +1049,7 @@
     return `
       <section class="cloud-conflict-banner" role="status">
         <div>
-          <strong>다른 기기에서 더 최신 데이터가 감지됐습니다.</strong>
+          <strong>다른 기기에 더 최근 데이터가 있습니다.</strong>
           <span>클라우드 ${escapeHTML(dataSummary(state.cloudConflict.data))} · 이 기기 ${escapeHTML(dataSummary())}</span>
         </div>
         <div class="cloud-conflict-actions">
@@ -1446,7 +1446,7 @@
   function deckLimitViolation(cards) {
     const summary = deckCountSummary(cards);
     if (summary.total > DECK_LIMITS.total) return `덱은 최대 ${DECK_LIMITS.total}장까지 구성할 수 있습니다.`;
-    if (summary.main > DECK_LIMITS.main) return `일반 덱은 최대 ${DECK_LIMITS.main}장까지 구성할 수 있습니다.`;
+    if (summary.main > DECK_LIMITS.main) return `메인 덱은 최대 ${DECK_LIMITS.main}장까지 구성할 수 있습니다.`;
     if (summary.digiEgg > DECK_LIMITS.digiEgg) return `디지타마는 최대 ${DECK_LIMITS.digiEgg}장까지 구성할 수 있습니다.`;
     return "";
   }
@@ -1832,7 +1832,7 @@
         <div class="daily-share-actions">
           <button class="control-button" type="button" data-action="copy-daily-share" ${summary.stats.total ? "" : "disabled"}>복사</button>
           <button class="control-button" type="button" data-action="save-daily-share-image" ${canSaveDeckImage ? "" : "disabled"}>사용 덱 이미지 저장</button>
-          <button class="primary-action compact" type="button" data-action="open-daily-share-x" ${summary.stats.total ? "" : "disabled"}>X 작성창 열기</button>
+          <button class="primary-action compact" type="button" data-action="open-daily-share-x" ${summary.stats.total ? "" : "disabled"}>X 작성 창 열기</button>
         </div>
       </div>
     `;
@@ -1856,13 +1856,13 @@
     if (row.total < 3) {
       notes.push(["기록 더 필요", "아직 표본이 적어서 승률보다 최근 경기 메모를 같이 보는 편이 좋습니다."]);
     } else if (row.rate >= 65) {
-      notes.push(["좋은 흐름", "상성이 괜찮게 나오고 있습니다. 덱을 수정하기 전 현재 리스트를 저장해두면 비교하기 좋습니다."]);
+      notes.push(["좋은 흐름", "상성이 괜찮게 나오고 있습니다. 덱을 수정하기 전에 현재 리스트를 저장해 두면 비교하기 좋습니다."]);
     } else if (row.rate <= 45) {
-      notes.push(["조정 후보", "패배가 더 많은 매치업입니다. 최근 대전 메모와 선후공 차이를 먼저 확인해보세요."]);
+      notes.push(["조정 후보", "패배가 더 많은 매치업입니다. 최근 대전 메모와 선후공 차이를 먼저 확인해 보세요."]);
     }
     if (first?.total && second?.total && Math.abs(first.rate - second.rate) >= 20) {
       const weak = first.rate < second.rate ? "선공" : "후공";
-      notes.push([`${weak} 경기 확인`, `${weak} 승률이 상대적으로 낮습니다. 해당 경기만 따로 메모를 남기면 조정 포인트가 더 잘 보입니다.`]);
+      notes.push([`${weak} 경기 확인`, `${weak} 승률이 상대적으로 낮습니다. 그 경기만 따로 메모를 남기면 조정 포인트가 더 잘 보입니다.`]);
     }
     return notes.slice(0, 2);
   }
@@ -2282,7 +2282,7 @@
         ${
           selDate
             ? renderCalendarDayPanel(selDate, byDate[selDate] || [], admin)
-            : `<div class="mini-text" style="margin-top: 10px;">날짜를 누르면 그날의 일정이 표시됩니다. '내 일정'으로 나만 보이는 일정을 추가할 수 있어요.${admin ? " 관리자는 '공식 일정'으로 공개 대회를 올립니다." : ""}</div>`
+            : `<div class="mini-text" style="margin-top: 10px;">날짜를 누르면 그날의 일정이 표시됩니다. '내 일정'으로 나만 볼 수 있는 일정을 추가할 수 있습니다.${admin ? " 관리자는 '공식 일정'으로 공개 대회를 올립니다." : ""}</div>`
         }
       </section>
     `;
@@ -2711,7 +2711,7 @@
       if (maxAllowed <= 0) {
         card.type = previousType;
         input.value = previousType;
-        alert(nextType === "digiEgg" ? "디지타마는 최대 5장까지 구성할 수 있습니다." : "일반 덱은 최대 50장까지 구성할 수 있습니다.");
+        alert(nextType === "digiEgg" ? "디지타마는 최대 5장까지 구성할 수 있습니다." : "메인 덱은 최대 50장까지 구성할 수 있습니다.");
         return;
       }
       if (card.count > maxAllowed) {
@@ -3299,7 +3299,7 @@
 
   window.addEventListener("offline", () => {
     recordDiagnostic("network-offline", "Browser went offline");
-    notifyToast("오프라인 상태", "기기에는 계속 저장하고, 연결되면 클라우드 저장을 다시 시도합니다.", "warning", 5000);
+    notifyToast("오프라인 상태", "기기에는 계속 저장하고 연결되면 클라우드 저장을 다시 시도합니다.", "warning", 5000);
     if (state.tab === "settings") render();
   });
 

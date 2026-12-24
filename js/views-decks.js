@@ -31,7 +31,7 @@
     return `
       <section>
         <div class="deck-toolbar">
-          <button class="primary-action" type="button" data-action="open-deck">＋ 덱을 추가</button>
+          <button class="primary-action" type="button" data-action="open-deck">＋ 덱 추가</button>
           <button class="control-button" type="button" data-action="open-deck-import">덱 가져오기</button>
         </div>
         ${
@@ -41,7 +41,7 @@
               <div class="empty-state">
                 <div class="empty-icon pixel-stack" aria-hidden="true"><span></span></div>
                 <div class="empty-title">등록된 덱이 없습니다</div>
-                <div class="empty-copy">덱을 만들면 전적 입력이 더 빨라집니다</div>
+                <div class="empty-copy">덱을 만들면 전적 입력이 더 빨라집니다.</div>
                 <div class="empty-actions">
                   <button class="primary-action compact" type="button" data-action="open-deck">덱 추가 시작</button>
                   <button class="control-button" type="button" data-action="open-deck-import">덱 코드 가져오기</button>
@@ -65,7 +65,7 @@
             <div class="deck-name">${colorDots(deck.colors)} <span>${escapeHTML(deck.name)}</span></div>
             <div class="mini-text">${
               cards.length
-                ? `총 ${summary.total}/${DECK_LIMITS.total}장 · 일반 ${summary.main}/${DECK_LIMITS.main} · 디지타마 ${summary.digiEgg}/${DECK_LIMITS.digiEgg} · ${cards.length}종`
+                ? `총 ${summary.total}/${DECK_LIMITS.total}장 · 메인 ${summary.main}/${DECK_LIMITS.main} · 디지타마 ${summary.digiEgg}/${DECK_LIMITS.digiEgg} · ${cards.length}종`
                 : "구축된 카드 없음"
             }</div>
             <div class="deck-readiness ${escapeHTML(readiness.level)}">
@@ -84,7 +84,7 @@
             <button class="icon-button text-icon" type="button" title="DOCX 다운로드" data-action="download-deck-docx" data-id="${escapeHTML(deck.id)}">DOCX</button>
             <button class="icon-button text-icon" type="button" title="덱 이미지 저장" data-action="download-deck-image" data-id="${escapeHTML(deck.id)}">PNG</button>
             <button class="icon-button text-icon" type="button" title="덱 내보내기 (JSON 파일)" data-action="export-deck" data-id="${escapeHTML(deck.id)}">내보내기</button>
-            <button class="icon-button text-icon" type="button" title="덱 코드 복사 (다른 프로그램용)" data-action="copy-deck-code" data-id="${escapeHTML(deck.id)}">코드복사</button>
+            <button class="icon-button text-icon" type="button" title="덱 코드 복사 (다른 프로그램용)" data-action="copy-deck-code" data-id="${escapeHTML(deck.id)}">코드 복사</button>
             <button class="icon-button text-icon" type="button" title="현재 구성을 버전으로 기록 (이후 전적이 이 버전에 집계)" data-action="save-deck-version" data-id="${escapeHTML(deck.id)}">버전</button>
             <button class="icon-button" type="button" title="복사" aria-label="덱 복사" data-action="clone-deck" data-id="${escapeHTML(deck.id)}">⧉</button>
             <button class="icon-button" type="button" title="삭제" aria-label="덱 삭제" data-action="delete-deck" data-id="${escapeHTML(deck.id)}">×</button>

@@ -153,7 +153,7 @@
       }
 
       if (!importedDecks.length) {
-        alert("가져올 덱을 찾지 못했습니다. 카드번호와 매수를 확인해 주세요.");
+        alert("가져올 덱을 찾지 못했습니다. 카드 번호와 매수를 확인해 주세요.");
         return;
       }
 
@@ -322,9 +322,9 @@
       }
       try {
         await navigator.clipboard.writeText(text);
-        notifyToast("전적 공유문 복사 완료", "X에 바로 붙여넣을 수 있습니다.", "success");
+        notifyToast("전적 공유 문구 복사 완료", "X에 바로 붙여넣을 수 있습니다.", "success");
       } catch (error) {
-        window.prompt("아래 전적 공유문을 복사해 주세요.", text);
+        window.prompt("아래 전적 공유 문구를 복사해 주세요.", text);
       }
     }
 

@@ -137,7 +137,7 @@ test("restoreRecoveryPoint: confirm 수락 시 데이터 교체 + 현재본을 �
     assert.equal(env.state.cloudConflict, null);
     assert.equal(env.calls.renders, 1);
     const rePoint = env.P.loadRecoveryPoint();
-    assert.equal(rePoint.reason, "복구 적용 전 데이터"); // 직전 데이터 보관
+    assert.equal(rePoint.reason, "복구 적용 전"); // 직전 데이터 보관
     assert.deepEqual(rePoint.data.decks, [{ id: "d1" }]);
   } finally {
     env.restoreGlobals();

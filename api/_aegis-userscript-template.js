@@ -167,7 +167,7 @@ function aegisUserscriptBody() {
   }
 
   if (!TOKEN || TOKEN.indexOf("__TOKEN") === 0 || TOKEN.indexOf("여기에") === 0) {
-    setStatus("토큰 미설정 — 전적몬에서 '연동 스크립트 설치'로 다시 설치하세요", "#fda");
+    setStatus("토큰이 없습니다. 전적몬에서 '연동 스크립트 설치'로 다시 설치해 주세요.", "#fda");
     return;
   }
   log("Aegis 연동 시작");

@@ -2,16 +2,21 @@ const fs = require("fs");
 const https = require("https");
 const path = require("path");
 const { resolveCardTags } = require("./card-tags.js");
+const { buildSetNames, productOfCard, productOptions, setCodeOfProduct } = require("./card-sets.js");
+const { writeCatalog } = require("./catalog-file.js");
 
 // 카드 카탈로그(목록/메타데이터)는 일본 공식 사이트(digimoncard.com)에서 가져온다.
 // - 이유: dgchub 의존 제거 + 공식·완전한 카드 데이터(번호/색/형태/종류/레어도/이미지).
 // - 한글 이름은 한국 공식(korean-card-effects.js, KR 사이트)에서 번호로 매칭해 채우고,
 //   미발매(일본 선행) 카드는 일본어 이름으로 남긴다.
 // - 속성/유형도 한국 공식이 우선이고, 없으면 일본 공식의 그 카드 값을 번역해 쓴다(card-tags.js).
+// - 코스트/DP/일본어 이름/예전 번역 이름/제품 이름은 카드 검색용이다(js/card-search.js).
 // - 효과는 별도(build-korean-card-effects-cache.js)에서 한국 공식으로 받는다.
 const BASE_URL = "https://digimoncard.com/cards/";
 const OUTPUT_FILE = path.resolve(process.cwd(), "card-catalog.js");
 const KOREAN_EFFECTS_FILE = path.resolve(process.cwd(), "korean-card-effects.js");
+const KOREAN_LIST_URL = "https://digimoncard.co.kr/index.php?mid=cardlist";
+const EFFECT_OVERRIDES = require("./effect-overrides.json");
 const TAG_DICTIONARY = require("./jp-tag-dictionary.json");
 const DELAY_MS = 150;
 
@@ -112,6 +117,17 @@ function infoField(itemHtml, label) {
   return match ? cleanText(match[1]) : "";
 }
 
+function numeric(value) {
+  return /^\d+$/.test(value) ? value : "";
+}
+
+// 예전 비공식 번역 이름이 정발 이름과 다르면 검색용 별칭으로 남긴다(예: 펀치몬 → 정발 콰광몬).
+function formerName(no, name) {
+  const letters = (value) => String(value || "").replace(/[^\p{L}\p{N}]/gu, "");
+  const former = String((EFFECT_OVERRIDES[no] || {}).name || "").trim();
+  return former && letters(former) !== letters(name) ? former : "";
+}
+
 function parseCards(html) {
   return String(html || "")
     .split(/<li class="image_lists_item/)
@@ -127,7 +143,11 @@ function parseCards(html) {
       const { color, color2 } = mapColors(colorDd(item));
       const jpAttribute = infoField(item, "属性");
       const jpForm = infoField(item, "タイプ");
-      return { no, rarity, type: mapType(cardTypeText), lv, jpName, color, color2, jpAttribute, jpForm };
+      // 듀얼 카드는 등장 코스트가 "D"(등장 불가)이고 옵션으로 쓸 때의 코스트가 따로 있다.
+      const cost = numeric(infoField(item, "コスト"));
+      const dualCost = numeric(infoField(item, "デュアル使用コスト"));
+      const dp = numeric(infoField(item, "DP"));
+      return { no, rarity, type: mapType(cardTypeText), lv, jpName, color, color2, jpAttribute, jpForm, cost, dualCost, dp };
     })
     .filter(Boolean);
 }
@@ -173,6 +193,11 @@ async function main() {
   const categories = categoryIds(firstHtml);
   if (!categories.length) throw new Error("카드 카테고리를 찾지 못했습니다(소스 구조 변경 가능).");
   console.log(`카테고리 ${categories.length}개`);
+  const japaneseProducts = productOptions(firstHtml);
+  const setCodeByCategory = new Map(japaneseProducts.map((product) => [product.id, setCodeOfProduct(product.name)]));
+  const productCodes = [...setCodeByCategory.values()].filter(Boolean);
+  const sets = buildSetNames(productOptions(await fetchText(KOREAN_LIST_URL)), japaneseProducts);
+  console.log(`제품 이름 ${Object.keys(sets).length}개`);
 
   const byNumber = new Map();
   let koMatched = 0;
@@ -181,15 +206,17 @@ async function main() {
     const url = `${BASE_URL}?search=true&category=${category}`;
     const html = await fetchText(url);
     const cards = parseCards(html);
+    const productCode = setCodeByCategory.get(category) || "";
     cards.forEach((card) => {
       const known = byNumber.get(card.no);
       if (known) {
         // 병렬/중복은 첫 항목만 쓰되, 첫 항목에 빠진 속성/유형은 다른 판본에서 채운다.
         known.jpAttribute = known.jpAttribute || card.jpAttribute;
         known.jpForm = known.jpForm || card.jpForm;
+        known.products.push(productCode);
         return;
       }
-      byNumber.set(card.no, card);
+      byNumber.set(card.no, { ...card, products: [productCode] });
     });
     console.log(`[${index + 1}/${categories.length}] category ${category}, cards ${byNumber.size}`);
     await sleep(DELAY_MS);
@@ -206,24 +233,36 @@ async function main() {
     );
     if ((tags.attribute && !meta.attribute) || (tags.form && !meta.form)) fromJapan += 1;
     tags.untranslated.forEach((token) => untranslated.set(token, [...(untranslated.get(token) || []), card.no]));
+    const name = meta.name || card.jpName;
+    const aka = formerName(card.no, name);
+    const set = productOfCard(card.no, card.products, productCodes);
     return {
       no: card.no,
       lv: card.lv,
-      name: meta.name || card.jpName,
+      name,
       type: card.type,
       color: card.color,
       color2: card.color2,
       rarity: card.rarity,
       img: "", // 앱은 런타임에 일본 공식 이미지를 받는다. 카탈로그엔 싣지 않음.
-      // 속성/유형은 있을 때만 실어 파일을 가볍게 유지한다.
+      // 아래 값은 있을 때만 실어 파일을 가볍게 유지한다.
       ...(tags.attribute ? { attribute: tags.attribute } : {}),
       ...(tags.form ? { form: tags.form } : {}),
+      ...(card.cost ? { cost: card.cost } : {}),
+      ...(card.dualCost ? { dualCost: card.dualCost } : {}),
+      ...(card.dp ? { dp: card.dp } : {}),
+      ...(name !== card.jpName ? { jp: card.jpName } : {}),
+      ...(aka ? { aka } : {}),
+      ...(set ? { set } : {}),
     };
   });
   console.log(`일본 공식 값으로 채운 태그: ${fromJapan}장`);
   untranslated.forEach((numbers, token) => {
     console.warn(`번역표(tools/jp-tag-dictionary.json)에 없는 용어: ${token} (${numbers.join(", ")})`);
   });
+
+  const unnamed = [...new Set(list.map((card) => card.set || card.no.split("-")[0]))].filter((code) => !sets[code] && code !== "TOKEN");
+  if (unnamed.length) console.warn(`제품 이름이 없는 세트: ${unnamed.join(", ")} (tools/card-sets.js 의 MANUAL_NAMES 에 추가)`);
 
   if (list.length < MIN_EXPECTED_CARDS) {
     throw new Error(
@@ -232,8 +271,7 @@ async function main() {
     );
   }
 
-  const output = `window.DIGIMON_CARD_CATALOG = ${JSON.stringify(list)};\n`;
-  fs.writeFileSync(OUTPUT_FILE, output, "utf8");
+  writeCatalog(OUTPUT_FILE, { cards: list, sets });
 
   const jpNameCount = list.length - koMatched;
   console.log(`Wrote ${list.length} cards to ${OUTPUT_FILE}`);

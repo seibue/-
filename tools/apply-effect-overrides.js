@@ -6,6 +6,7 @@
 // 이 도구는 오버라이드만 빠르게 반영할 때 쓴다(배치 작업 중).
 const fs = require("fs");
 const path = require("path");
+const { readCatalog, writeCatalog } = require("./catalog-file.js");
 
 const ROOT = process.cwd();
 const OVERRIDES_FILE = path.resolve(ROOT, "tools", "effect-overrides.json");
@@ -80,6 +81,8 @@ const sortedEffects = Object.fromEntries(
           sourceEffect: c.sourceEffect,
           securityEffect: c.securityEffect,
           altEffect: c.altEffect,
+          ...(c.attribute ? { attribute: c.attribute } : {}),
+          ...(c.form ? { form: c.form } : {}),
           ...(c.unofficial ? { unofficial: true } : {}),
         },
       ];
@@ -88,7 +91,7 @@ const sortedEffects = Object.fromEntries(
 fs.writeFileSync(EFFECTS_FILE, `window.KOREAN_CARD_EFFECTS = ${JSON.stringify(sortedEffects, null, 2)};\n`, "utf8");
 
 // card-catalog.js: 오버라이드로 이름이 생긴 카드의 카탈로그 이름을 한글로 동기화
-const catalog = loadWindowVar(CATALOG_FILE, "DIGIMON_CARD_CATALOG") || [];
+const { cards: catalog, sets } = readCatalog(CATALOG_FILE);
 let appliedNames = 0;
 const byNo = new Map(catalog.map((c) => [c.no, c]));
 Object.keys(overrides).forEach((key) => {
@@ -101,6 +104,6 @@ Object.keys(overrides).forEach((key) => {
     appliedNames += 1;
   }
 });
-fs.writeFileSync(CATALOG_FILE, `window.DIGIMON_CARD_CATALOG = ${JSON.stringify(catalog)};\n`, "utf8");
+writeCatalog(CATALOG_FILE, { cards: catalog, sets });
 
 console.log(`효과/이름 보강: ${appliedEffects}장, 카탈로그 이름 갱신: ${appliedNames}장`);

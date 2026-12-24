@@ -21,9 +21,7 @@
       previewParallelCache,
       effectLoadingCards,
       colorMap,
-      colorLabels,
       cardTypeLabels,
-      CARD_BROWSER_LIMIT,
       CARD_CATALOG,
       DECK_LIMITS,
       KOREAN_CARD_PREVIEWS,
@@ -50,9 +48,10 @@
       suggestedTournamentStage,
       tournamentRoundProgress,
       deckReadiness,
-      activeDeckAdvancedFilterCount,
+      activeFilterCount,
       availableCopiesForCard,
       cacheDeckDraftForm,
+      cardColorText,
       cardDisplayName,
       cardMetaText,
       cardPreviewData,
@@ -60,16 +59,12 @@
       catalogCardToDraft,
       catalogImageSource,
       catalogMetaText,
-      catalogSetPrefixes,
       checkedAttr,
-      colorLabel,
-      deckCardFilters,
       deckCardImageSource,
       deckCountSummary,
       deckLevelCounts,
       deckLimitViolation,
-      filteredCatalogCardPool,
-      filteredCatalogCards,
+      deckSearchCards,
       findCalendarEvent,
       localDateStr,
       localTimeStr,
@@ -78,7 +73,10 @@
       recentMatchDefaults,
       recentOpponentOptions,
       remoteCardImageUrl,
+      renderCardFilterPanel,
+      renderShowMoreCards,
       selectedAttr,
+      shownCardCount,
       sortDeckCardsBy,
     } = deps;
 
@@ -193,6 +191,15 @@
         return match ? Number(match[1]) : 0;
       }
 
+      function renderPreviewFact(label, value) {
+        if (!value) return "";
+        return `
+              <div>
+                <dt>${label}</dt>
+                <dd>${escapeHTML(value)}</dd>
+              </div>`;
+      }
+
       function renderKoreanCardPreview(card) {
         const preview = KOREAN_CARD_PREVIEWS[card.no] || {};
         const remoteEffect = staticKoreanOfficialEffect(card.no) || state.cardEffectCache[card.no];
@@ -206,38 +213,19 @@
             </div>
             ${effectBlocks}
             <dl>
-              <div>
-                <dt>카드번호</dt>
-                <dd>${escapeHTML(card.no)}</dd>
-              </div>
-              <div>
-                <dt>종류</dt>
-                <dd>${escapeHTML(cardTypeLabel(card.type))}</dd>
-              </div>
-              <div>
-                <dt>Lv</dt>
-                <dd>${escapeHTML(card.level || "-")}</dd>
-              </div>
-              <div>
-                <dt>색상</dt>
-                <dd>${escapeHTML(colorLabel(card.color) || "-")}</dd>
-              </div>
-              ${
-                card.attribute
-                  ? `<div>
-                <dt>속성</dt>
-                <dd>${escapeHTML(card.attribute)}</dd>
-              </div>`
-                  : ""
-              }
-              ${
-                card.form
-                  ? `<div>
-                <dt>유형</dt>
-                <dd>${escapeHTML(card.form)}</dd>
-              </div>`
-                  : ""
-              }
+              ${[
+                ["카드번호", card.no],
+                ["종류", cardTypeLabel(card.type)],
+                ["Lv", card.level || "-"],
+                ["색상", cardColorText(card) || "-"],
+                ["코스트", card.cost || (card.dualCost ? `${card.dualCost} (듀얼)` : "")],
+                ["DP", card.dp],
+                ["속성", card.attribute],
+                ["유형", String(card.form || "").replace(/\s*[,，]\s*/g, ", ")],
+                ["수록 제품", card.setLabel],
+              ]
+                .map(([label, value]) => renderPreviewFact(label, value))
+                .join("")}
             </dl>
           </div>
         `;
@@ -780,8 +768,8 @@
         if (!CARD_CATALOG.length) {
           return `<div class="builder-empty">카드 카탈로그를 불러오지 못했습니다. 직접 입력으로 카드를 추가해 주세요.</div>`;
         }
-        const catalogCards = filteredCatalogCards();
-        if (!catalogCards.length) {
+        const cards = deckSearchCards();
+        if (!cards.length) {
           return `
             <div class="builder-empty">
               <strong>검색 결과가 없습니다.</strong>
@@ -790,7 +778,7 @@
             </div>
           `;
         }
-        return catalogCards.map(renderCatalogCard).join("");
+        return cards.slice(0, shownCardCount("deck")).map(renderCatalogCard).join("") + renderShowMoreCards("deck", cards.length);
       }
 
 
@@ -887,72 +875,14 @@
         `;
       }
 
-      function renderDeckFilterChip(group, value, label, options = {}) {
-        const filters = deckCardFilters();
-        const active = Array.isArray(filters[group]) && filters[group].includes(value);
-        return `
-          <button class="deck-filter-chip ${active ? "active" : ""} ${options.color ? "color-chip" : ""}" type="button"
-            data-action="toggle-deck-filter-value" data-filter-group="${escapeHTML(group)}" data-filter-value="${escapeHTML(value)}">
-            ${options.color ? `<span class="color-dot" style="--dot-color: ${escapeHTML(colorMap[value] || colorMap.blue)}"></span>` : ""}
-            ${escapeHTML(label)}
-          </button>
-        `;
-      }
-
-      function renderDeckAdvancedSearch(resultCount, forceOpen = false) {
-        if (!forceOpen && !state.deckAdvancedOpen) return "";
-        const filters = deckCardFilters();
-        const setPrefixes = catalogSetPrefixes();
-        const levelOptions = ["2", "3", "4", "5", "6", "7"];
-        return `
-          <div class="deck-advanced-search">
-            <div class="deck-advanced-head">
-              <div>
-                <strong>상세 검색</strong>
-                <span class="deck-advanced-result-count">${resultCount}종 검색됨 · 최대 ${CARD_BROWSER_LIMIT}종 표시</span>
-              </div>
-              <button class="quiet-button" type="button" data-action="clear-deck-advanced-search" ${
-                activeDeckAdvancedFilterCount() ? "" : "disabled"
-              }>초기화</button>
-            </div>
-
-            <div class="deck-filter-section">
-              <span>색상</span>
-              <div class="deck-filter-chips">
-                ${Object.entries(colorLabels)
-                  .map(([color, label]) => renderDeckFilterChip("colors", color, label, { color: true }))
-                  .join("")}
-              </div>
-            </div>
-
-            <div class="deck-filter-section">
-              <span>Lv</span>
-              <div class="deck-filter-chips compact">
-                ${levelOptions.map((level) => renderDeckFilterChip("levels", level, `Lv.${level}`)).join("")}
-              </div>
-            </div>
-
-            <div class="deck-filter-grid">
-              <label class="field">
-                <span>수록 코드</span>
-                <select class="select" data-deck-filter-select="setPrefix">
-                  <option value="all"${selectedAttr(filters.setPrefix, "all")}>전체</option>
-                  ${setPrefixes.map((prefix) => `<option value="${escapeHTML(prefix)}"${selectedAttr(filters.setPrefix, prefix)}>${escapeHTML(prefix)}</option>`).join("")}
-                </select>
-              </label>
-              <label class="field">
-                <span>정렬</span>
-                <select class="select" data-deck-filter-select="sort">
-                  <option value="catalog"${selectedAttr(filters.sort, "catalog")}>기본 순서</option>
-                  <option value="number"${selectedAttr(filters.sort, "number")}>카드번호순</option>
-                  <option value="latest"${selectedAttr(filters.sort, "latest")}>최신 번호 우선</option>
-                  <option value="level"${selectedAttr(filters.sort, "level")}>Lv 낮은순</option>
-                  <option value="name"${selectedAttr(filters.sort, "name")}>이름순</option>
-                </select>
-              </label>
-            </div>
-          </div>
-        `;
+      function renderDeckFilterPanel(panelId, resultText) {
+        return renderCardFilterPanel({
+          scope: "deck",
+          panelId,
+          filters: state.deckCardFilters,
+          resultText,
+          clearAction: "clear-deck-advanced-search",
+        });
       }
 
       function renderDeckBuilder() {
@@ -960,8 +890,9 @@
         const summary = deckCountSummary(cards);
         const limitMessage = deckLimitViolation(cards);
         const readiness = deckReadiness(cards);
-        const activeFilterCount = activeDeckAdvancedFilterCount();
-        const catalogResultCount = filteredCatalogCardPool().length;
+        const filterCount = activeFilterCount(state.deckCardFilters);
+        const filterLabel = filterCount ? `상세 ${filterCount}` : "상세";
+        const resultText = `${deckSearchCards().length.toLocaleString("ko-KR")}종 검색됨`;
         const builderStatusTone = limitMessage ? "danger" : readiness.level;
         const builderView = ["catalog", "advanced", "tray"].includes(state.deckBuilderView) ? state.deckBuilderView : "catalog";
         const builderStatusLabel = limitMessage ? "제한 초과" : readiness.label;
@@ -971,7 +902,7 @@
               <div class="hub-search-row">
                 <label class="hub-search">
                   <span aria-hidden="true">⌕</span>
-                  <input class="input" type="search" value="${escapeHTML(state.deckCardSearch)}" placeholder="카드명/효과/번호" data-deck-card-search autocomplete="off" />
+                  <input class="input" type="search" value="${escapeHTML(state.deckCardSearch)}" placeholder="예: 레드 아구몬, BT1-084" aria-label="카드 검색" data-deck-card-search autocomplete="off" />
                 </label>
                 <select class="select hub-type-select" data-deck-card-type aria-label="카드 종류 필터">
                   <option value="all"${selectedAttr(state.deckCardType, "all")}>전체</option>
@@ -980,9 +911,7 @@
                     .map(([type, label]) => `<option value="${type}"${selectedAttr(state.deckCardType, type)}>${label}</option>`)
                     .join("")}
                 </select>
-                <button class="control-button hub-detail-button ${state.deckAdvancedOpen || activeFilterCount ? "active" : ""}" type="button" data-action="toggle-deck-advanced-search" aria-expanded="${state.deckAdvancedOpen ? "true" : "false"}">
-                  상세${activeFilterCount ? ` ${activeFilterCount}` : ""}
-                </button>
+                <button class="control-button hub-detail-button ${state.deckAdvancedOpen || filterCount ? "active" : ""}" type="button" data-action="toggle-deck-advanced-search" data-filter-count="deck" aria-expanded="${state.deckAdvancedOpen ? "true" : "false"}">${filterLabel}</button>
                 <div class="mobile-builder-summary ${escapeHTML(builderStatusTone)}">
                   <span class="mobile-builder-status">${escapeHTML(builderStatusLabel)}</span>
                   <span>메인 <strong>${summary.main}/${DECK_LIMITS.main}</strong></span>
@@ -991,22 +920,22 @@
                 </div>
               </div>
               <div class="builder-flow-strip" aria-label="덱 구축 진행 상태">
-                <span data-builder-result-count>${catalogResultCount.toLocaleString("ko-KR")}종 검색됨</span>
+                <span data-builder-result-count>${resultText}</span>
                 <span>카드에서 바로 수량 조절</span>
                 <span class="${escapeHTML(builderStatusTone)}">현재 ${summary.total}/${DECK_LIMITS.total}장</span>
                 <span>같은 카드 번호 최대 4장</span>
               </div>
               <div class="deck-builder-tabs">
                 <button class="deck-tab-btn${builderView === "catalog" ? " active" : ""}" type="button" data-action="deck-builder-tab" data-view="catalog">검색</button>
-                <button class="deck-tab-btn${builderView === "advanced" ? " active" : ""}" type="button" data-action="deck-builder-tab" data-view="advanced">상세${activeFilterCount ? ` ${activeFilterCount}` : ""}</button>
+                <button class="deck-tab-btn${builderView === "advanced" ? " active" : ""}" type="button" data-action="deck-builder-tab" data-view="advanced" data-filter-count="deck">${filterLabel}</button>
                 <button class="deck-tab-btn${builderView === "tray" ? " active" : ""}" type="button" data-action="deck-builder-tab" data-view="tray">덱 목록 (${summary.total}장)</button>
               </div>
             </div>
-            <div class="desktop-advanced-panel">${renderDeckAdvancedSearch(catalogResultCount)}</div>
+            <div class="desktop-advanced-panel">${state.deckAdvancedOpen ? renderDeckFilterPanel("deck", resultText) : ""}</div>
 
             <div class="hub-layout">
               <section class="mobile-advanced-panel${builderView === "advanced" ? "" : " mobile-hidden"}" aria-label="상세 검색">
-                ${renderDeckAdvancedSearch(catalogResultCount, true)}
+                ${builderView === "advanced" ? renderDeckFilterPanel("deck-mobile", resultText) : ""}
               </section>
 
               <section class="catalog-panel${builderView === "catalog" ? "" : " mobile-hidden"}" aria-label="카드 카탈로그">
@@ -1077,8 +1006,6 @@
       renderDeckThumb,
       renderDeckThumbSections,
       renderManualCardInput,
-      renderDeckFilterChip,
-      renderDeckAdvancedSearch,
       renderDeckBuilder,
     };
   }

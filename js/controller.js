@@ -33,7 +33,8 @@
       normalizeMatchTypeName,
       normalizeCardNumber,
       normalizeLevel,
-      createDefaultDeckCardFilters,
+      createDefaultCardFilters,
+      toggleFilterValue,
       isAdminUser,
       saveData,
       cloneDataSnapshot,
@@ -103,7 +104,7 @@
       savePersonalEvent,
       startDeckDraft,
       statsPeriodFromValue,
-      toggleDeckFilterValue,
+      showMoreCards,
       upsertTournamentEvent,
     } = deps;
 
@@ -643,18 +644,17 @@
           return;
         }
         if (action === "clear-home-filters") {
-          state.homeCardFilters = { colors: [], levels: [], attributes: [], form: "", type: "all", setPrefix: "all" };
+          state.homeCardFilters = createDefaultCardFilters();
           render();
           return;
         }
         if (action === "toggle-home-filter-value") {
-          const group = target.dataset.filterGroup;
-          const value = target.dataset.filterValue;
-          const filters = state.homeCardFilters || { colors: [], levels: [], attributes: [], form: "", type: "all", setPrefix: "all" };
-          const list = Array.isArray(filters[group]) ? filters[group] : [];
-          filters[group] = list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-          state.homeCardFilters = filters;
+          state.homeCardFilters = toggleFilterValue(state.homeCardFilters, target.dataset.filterGroup, target.dataset.filterValue);
           render();
+          return;
+        }
+        if (action === "show-more-cards") {
+          showMoreCards(target);
           return;
         }
         if (action === "toggle-deck-advanced-search") {
@@ -665,7 +665,7 @@
         }
         if (action === "clear-deck-advanced-search") {
           cacheDeckDraftForm(target.closest(".modal-panel")?.querySelector("#deck-form"));
-          state.deckCardFilters = createDefaultDeckCardFilters();
+          state.deckCardFilters = createDefaultCardFilters();
           renderKeepingDeckScroll();
           return;
         }
@@ -673,13 +673,13 @@
           cacheDeckDraftForm(target.closest(".modal-panel")?.querySelector("#deck-form"));
           state.deckCardSearch = "";
           state.deckCardType = "all";
-          state.deckCardFilters = createDefaultDeckCardFilters();
+          state.deckCardFilters = createDefaultCardFilters();
           renderKeepingDeckScroll();
           return;
         }
         if (action === "toggle-deck-filter-value") {
           cacheDeckDraftForm(target.closest(".modal-panel")?.querySelector("#deck-form"));
-          toggleDeckFilterValue(target.dataset.filterGroup, target.dataset.filterValue);
+          state.deckCardFilters = toggleFilterValue(state.deckCardFilters, target.dataset.filterGroup, target.dataset.filterValue);
           renderKeepingDeckScroll();
           return;
         }

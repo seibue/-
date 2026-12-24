@@ -24,7 +24,7 @@ DegiLog/
 ├── sw.js                    # 서비스워커 (PWA 캐시) — CORE_ASSETS 에 js/* 전부 포함
 ├── manifest.webmanifest     # PWA 메타
 ├── icon.svg                 # 앱 아이콘
-├── card-catalog.js          # 카드 목록 데이터 (빌드 생성)
+├── card-catalog.js          # 카드 목록과 제품 이름 데이터 (빌드 생성, tools/catalog-file.js 로만 읽고 쓴다)
 ├── korean-card-effects.js   # 한글 카드 효과 데이터 (빌드 생성)
 ├── deck-recipe-template.js  # 덱 레시피 Word 출력 라이브러리
 ├── preview-server.cjs       # 로컬 개발용 프리뷰 서버 (포트 8787)
@@ -33,6 +33,7 @@ DegiLog/
 │   ├── format.js            # 순수 포매팅/결과 헬퍼 (uid, escapeHTML, 승률, topCutLabels 등)
 │   ├── lookups.js           # 덱/대회 조회·라운드 라벨 헬퍼 (createLookups) — 순수 조회, stats보다 먼저 생성
 │   ├── catalog.js           # 카드번호/카탈로그 정규화 순수 헬퍼 (createCatalog) — CARD_CATALOG 빌드보다 먼저 생성
+│   ├── card-search.js       # 카드 검색 규칙 (createCardSearch) — 홈·덱 빌더 공용, 카탈로그 정규화 직후 생성
 │   ├── status.js            # 데이터/동기화 상태 요약 헬퍼 (createStatus) — 읽기 전용, diagnostics보다 먼저 생성
 │   ├── persistence.js       # 저장/복구/undo 데이터 레이어 (createPersistence) — setData 콜백·scheduleCloudSave 지연 주입
 │   ├── data-io.js           # 파일/클립보드/설치 IO 액션 (createDataIO) — 덱 내보내기/가져오기·백업·PWA, 전부 런타임 전용
@@ -49,7 +50,8 @@ DegiLog/
 │   ├── views-settings.js    # 설정 탭 뷰(렌더) 함수군 (createSettingsViews) — views 분리 2호
 │   ├── views-tournaments.js # 대회 탭 뷰(렌더) 함수군 (createTournamentViews) — views 분리 3호
 │   ├── views-matches.js     # 전적 탭 뷰(렌더) 함수군 (createMatchesViews) — views 분리 4호
-│   ├── views-home.js        # 홈 대시보드 뷰(렌더) 함수군 (createHomeViews) — views 분리 5호 (카드검색은 app.js 잔류)
+│   ├── views-home.js        # 홈 대시보드 뷰(렌더) 함수군 (createHomeViews) — views 분리 5호 (카드 검색 결과 렌더는 app.js 잔류)
+│   ├── views-card-filters.js # 카드 상세 검색 패널(렌더) (createCardFilterViews) — 홈·덱 빌더 공용
 │   ├── views-decks.js       # 덱 탭 목록 뷰(렌더) 함수군 (createDeckViews) — views 분리 6호
 │   ├── views-modals.js      # 모달/카드 미리보기/덱 빌더 뷰 22종 (createModalViews) — views 분리 7호, deck·stats·card-effects 팩토리보다 뒤에 생성
 │   └── controller.js        # 액션 컨트롤러 (createController) — handleAction+폼 제출 5종, 모든 팩토리보다 마지막(리스너 직전)에 생성
@@ -64,6 +66,8 @@ DegiLog/
     ├── refresh-card-data.js      # update + bump을 한 번에 실행
     ├── update-card-data.js       # card-catalog.js, korean-card-effects.js 재생성
     ├── build-card-catalog-cache.js
+    ├── catalog-file.js           # card-catalog.js 읽기/쓰기 (카드 배열 + 제품 이름 두 전역)
+    ├── card-sets.js              # 세트 코드별 제품 이름, 번호로 제품을 알 수 없는 카드의 수록 제품
     ├── card-tags.js              # 속성/유형 태그 결정 규칙 (한국 공식 → 일본 공식 번역)
     ├── jp-tag-dictionary.json    # 일본 공식 속성/유형 용어 → 한국 공식 용어 번역표
     ├── build-korean-card-effects-cache.js
@@ -136,7 +140,9 @@ const { addDraftCard, deckReadiness } = window.JJM.deck.createDeck({ state, getD
 |------|------|------|
 | `format` | 함수 직접 | uid, escapeHTML, formatDate, resultLabel, normalizeGameStats, finalizeRecordStats, topCutLabels … |
 | `lookups` | `createLookups` | getDeck, deckName, getTournament, tournamentMatches, roundText, suggestedRoundLabel, suggestedTeamPosition … (15종) |
-| `catalog` | `createCatalog` | normalizeCardNumber, normalizeCatalogQuery, normalizeLevel, createDefaultDeckCardFilters, normalizeCatalogCard |
+| `catalog` | `createCatalog` | normalizeCardNumber, normalizeLevel, normalizeCatalogCard |
+| `card-search` | `createCardSearch` + 순수 3종(createDefaultCardFilters, toggleFilterValue, activeFilterCount) | searchCards({ query, filters }), setLabel, 선택지 4종(formOptions, setGroups, costOptions, dpOptions) |
+| `views-card-filters` | `createCardFilterViews` | renderCardFilterPanel({ scope: "home" \| "deck", … }) — 이벤트용 data-속성 이름이 scope 를 따른다 |
 | `status` | `createStatus` | dataSummary, cardDataSummary, syncTone, cloudStatusText, backupStatusInfo, isAdminUser, deckColorText … (18종, 읽기 전용) |
 | `persistence` | `createPersistence` | saveData, cloneDataSnapshot, saveRecoveryPoint, restoreRecoveryPoint, notifyUndo, restoreUndo … (8종) — loadData/loadCardEffectCache 는 init 순서 제약으로 app.js 잔류 |
 | `data-io` | `createDataIO` | deckExportText, copyDeckExportCode, handleDeckImportSubmit, downloadBackup, restoreBackup, clearAllData, installPwa, copyDailyShareText … (15종) — copyDailyShareText 는 share-image deps에 지연 화살표로 연결, catalogCardByNumber 는 app.js 잔류 |
@@ -177,7 +183,7 @@ const { addDraftCard, deckReadiness } = window.JJM.deck.createDeck({ state, getD
 home        홈          최근 전적 요약, 덱별 승률 카드, 덱 이미지 공유
 matches     전적 기록   매치 CRUD, 필터, 일괄 삭제, undo
 tournaments 대회 기록   토너먼트 CRUD, 스위스+토너먼트 라운드 관리
-decks       덱 관리     덱 CRUD, 카드 브라우저(72개), 고급 검색, 레시피 Word 출력
+decks       덱 관리     덱 CRUD, 카드 브라우저(72종씩 더 보기), 상세 검색, 레시피 Word 출력
 stats       통계        덱별/상대덱별 매치업 승률, 카드별 활약도
 settings    설정        Supabase 동기화, PWA 설치, 백업/복원, 카드 데이터 갱신
 ```
@@ -247,6 +253,8 @@ GitHub에 올릴 파일: `index.html`, `app.js`, `js/`, `styles.css`, `card-cata
 ### 데이터 소스 (중요)
 - **카탈로그**(`card-catalog.js`) ← **일본 공식 `digimoncard.com/cards`**(HTML 크롤). 번호·색·형태(레벨)·종류·레어도 추출. **dgchub 의존 제거됨.** 속성(백신종 등)·유형(파충류형 등)은 **한국 공식 값이 우선**(빌드 시 korean-card-effects.js의 `attribute`/`form`을 읽음)이고, 없으면 **일본 공식의 그 카드 값**(`属性`/`タイプ`)을 번역해 채움(`tools/card-tags.js` + `tools/jp-tag-dictionary.json`). 같은 이름의 다른 카드에서 베끼지 말 것(속성·특징은 카드마다 다름).
   - 새 세트에 번역표에 없는 용어가 있으면 빌드 로그에 `번역표(...)에 없는 용어`로 찍힘 → `jp-tag-dictionary.json`의 `formUnofficial`에 넣고 다시 빌드.
+  - 검색용 값도 함께 넣음: `cost`/`dualCost`(듀얼 카드를 옵션으로 쓸 때)/`dp`(재판에 값이 달라진 카드는 한국 공식과 같은 첫 인쇄 값), `jp`(일본어 이름), `aka`(예전 번역 이름), `set`(번호로 수록 제품을 알 수 없는 LM·SD 계열만). 값이 없으면 필드를 생략.
+  - 제품 이름(`DIGIMON_CARD_SETS`)은 한국 공식 → 일본 공식 순으로 읽음. 빌드 로그에 `이름이 없는 세트`가 찍히면 `tools/card-sets.js`의 `MANUAL_NAMES`에 추가하고 다시 빌드.
   - 한글 이름은 `korean-card-effects.js`에서 번호로 매칭해 채우고, **미발매(일본 선행) 카드는 일본어 이름**으로 남음(한국 정발 후 효과 재크롤 시 자동 한글화).
   - `img`는 빈 값으로 두어 런타임에 **일본 공식 `digimoncard.com/images/cardlist/card/{번호}.png`** 를 쓰게 함(`remoteCardImageUrls`). 패럴렐(다른 일러)은 `_P1.._Pn`. 카드 이미지 소스는 일본 공식으로 통일됨(images.digimoncard.io 의존 제거).
   - 빌드 순서 의존: **효과 → 카탈로그**(카탈로그가 한글 이름을 효과 파일에서 읽음). `update-card-data.js`가 이 순서로 실행.
@@ -285,6 +293,7 @@ GitHub 연결 후에는 `main` 브랜치 push → Vercel 자동 배포로 전환
 
 ## 이미 구현된 것 (제안 전 확인)
 
+- **카드 검색(홈·덱 빌더 공용)** — `js/card-search.js`. 띄어쓴 단어를 모두 만족하는 카드(AND)를 이름(일본어·예전 번역·같은 디지몬의 다른 표기 포함), 번호, 종류·색·레벨·코스트·속성·유형·레어도, 효과 문구에서 찾음. 제품 이름을 통째로 치면 그 제품만, 초성(`ㅇㄱㅁ`)도 됨. 기본 순서에서는 이름이 맞는 카드가 먼저. 상세 조건: 색상·Lv·속성·유형·수록 제품·코스트·DP·종류·레어도·정렬. 결과는 홈 300종·덱 72종씩 "더 보기"(`CARD_RESULT_PAGE`, `showMoreCards`)
 - 덱 카드 수량 +/- 버튼 — `renderDeckListRow()`/`renderDeckThumb()` 스테퍼 (모바일 4모서리 배치)
 - 덱 목록 카드 정렬(레벨/번호/종류순) — 빌더 tray, `state.deckTraySort`/`sortDeckCardsBy()`
 - 덱 코드 복사/가져오기 — `copy-deck-code`(digimonmeta 배열), 가져오기(텍스트·JSON·digimonmeta·파일, 에라타/변형번호 처리)

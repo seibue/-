@@ -1,4 +1,4 @@
-const CACHE_NAME = "jeonjeokmon-shell-20261225-card-refresh";
+const CACHE_NAME = "jeonjeokmon-shell-20261225-card-search-1";
 const CORE_ASSETS = [
   "/",
   "/index.html",
@@ -8,6 +8,7 @@ const CORE_ASSETS = [
   "/js/store.js",
   "/js/lookups.js",
   "/js/catalog.js",
+  "/js/card-search.js",
   "/js/status.js",
   "/js/persistence.js",
   "/js/data-io.js",
@@ -25,6 +26,7 @@ const CORE_ASSETS = [
   "/js/views-matches.js",
   "/js/views-home.js",
   "/js/views-decks.js",
+  "/js/views-card-filters.js",
   "/js/views-modals.js",
   "/js/controller.js",
   "/app.js",

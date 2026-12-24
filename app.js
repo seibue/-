@@ -3,7 +3,7 @@
   const RECOVERY_KEY = "jeonjeokmon-recovery-point-v1";
   const DIAGNOSTIC_KEY = "jeonjeokmon-diagnostics-v1";
   const CARD_EFFECT_CACHE_KEY = "digimon-card-effect-cache-v5";
-  const APP_VERSION = "20261225-card-refresh";
+  const APP_VERSION = "20261225-card-search-1";
   const root = document.getElementById("app");
 
   // 모듈 분리 A1: 순수 포매팅/결과 헬퍼는 js/format.js 로 이동했습니다.
@@ -60,11 +60,8 @@
     digiEgg: 5,
     digiEggReadyMin: 4,
   };
-  const CARD_BROWSER_LIMIT = 72;
-  // 카탈로그 정렬용 재사용 collator. String.localeCompare 는 호출마다 collator 를 새로 만들어
-  // 4,480종 정렬이 ~150ms 걸리지만, 재사용 collator 는 동일 순서를 ~20배 빠르게 처리한다.
-  const catalogNumericCollator = new Intl.Collator("ko", { numeric: true });
-  const catalogNameCollator = new Intl.Collator("ko");
+  // 카드 검색 결과를 한 번에 그리는 개수. "더 보기"를 누를 때마다 그만큼 더 그린다.
+  const CARD_RESULT_PAGE = { home: 300, deck: 72 };
   const MATCH_SCORE_OPTIONS = [
     ["2-0", 2, 0, 0],
     ["2-1", 2, 1, 0],
@@ -118,9 +115,7 @@
   // (normalizeCardNumber/normalizeLevel 은 store 팩토리에도 주입됨).
   const {
     normalizeCardNumber,
-    normalizeCatalogQuery,
     normalizeLevel,
-    createDefaultDeckCardFilters,
     normalizeCatalogCard,
   } = window.JJM.catalog.createCatalog({ cardTypeLabels });
 
@@ -142,6 +137,27 @@
   const CARD_IMAGE_LOAD_TIMEOUT_MS = 7000;
   const KOREAN_CARD_PREVIEWS = {};
   const KOREAN_CARD_EFFECTS = window.KOREAN_CARD_EFFECTS && typeof window.KOREAN_CARD_EFFECTS === "object" ? window.KOREAN_CARD_EFFECTS : {};
+  // 카드 검색 규칙(js/card-search.js)과 상세 검색 패널(js/views-card-filters.js)은 홈과 덱 빌더가 같이 쓴다.
+  const { createDefaultCardFilters, toggleFilterValue, activeFilterCount } = window.JJM.cardSearch;
+  const { searchCards, formOptions, setGroups, costOptions, dpOptions, setLabel } = window.JJM.cardSearch.createCardSearch({
+    CARD_CATALOG,
+    CARD_SETS: window.DIGIMON_CARD_SETS || {},
+    KOREAN_CARD_EFFECTS,
+    cardTypeLabel,
+    colorLabel,
+  });
+  const { renderCardFilterPanel } = window.JJM.viewsCardFilters.createCardFilterViews({
+    escapeHTML,
+    selectedAttr,
+    activeFilterCount,
+    colorMap,
+    colorLabels,
+    cardTypeLabels,
+    formOptions,
+    setGroups,
+    costOptions,
+    dpOptions,
+  });
   const SUPABASE_URL = "https://facrfwefgnklmsxcyagu.supabase.co";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_GzIxydhbFEMQRbezGOjQ7A_rrsvgRsE";
   const CLOUD_TABLE = "jeonjeokmon_user_data";
@@ -218,12 +234,14 @@
     deckCardSearch: "",
     homeCardSearch: "",
     homeSearchAdvancedOpen: false,
-    homeCardFilters: { colors: [], levels: [], attributes: [], form: "", type: "all", setPrefix: "all" },
+    homeCardFilters: createDefaultCardFilters(),
     deckCardType: "all",
     deckAdvancedOpen: false,
     deckBuilderView: "catalog",
     deckTraySort: "level",
-    deckCardFilters: createDefaultDeckCardFilters(),
+    deckCardFilters: createDefaultCardFilters(),
+    // "더 보기"로 늘린 개수. 검색 조건(request)이 바뀌면 처음 개수로 돌아간다.
+    shownCards: { home: null, deck: null },
     matchupDeckId: "",
     matchupOpponent: "",
     statsPeriod: "all",
@@ -844,192 +862,106 @@
     `;
   }
 
-  const HOME_CARD_SEARCH_LIMIT = 300;
-
-  function homeCardFilters() {
-    const filters = state.homeCardFilters || {};
-    return {
-      colors: Array.isArray(filters.colors) ? filters.colors : [],
-      levels: Array.isArray(filters.levels) ? filters.levels : [],
-      attributes: Array.isArray(filters.attributes) ? filters.attributes : [],
-      form: String(filters.form || "").trim(),
-      type: filters.type || "all",
-      setPrefix: filters.setPrefix || "all",
-    };
+  function cardSearchRequest(scope) {
+    if (scope === "home") return { query: state.homeCardSearch, filters: state.homeCardFilters };
+    return { query: state.deckCardSearch, filters: { ...state.deckCardFilters, type: state.deckCardType } };
   }
 
-  function activeHomeFilterCount() {
-    const filters = homeCardFilters();
-    return (
-      filters.colors.length +
-      filters.levels.length +
-      filters.attributes.length +
-      (filters.form ? 1 : 0) +
-      (filters.type !== "all" ? 1 : 0) +
-      (filters.setPrefix !== "all" ? 1 : 0)
-    );
+  function deckSearchCards() {
+    return searchCards(cardSearchRequest("deck"));
   }
 
-  // 질의/필터에 매칭되는 모든 카드(정렬됨). 표시 개수 제한은 렌더에서 적용.
-  // 텍스트 없이 필터만으로도 검색할 수 있게 한다(색·레벨 등 상세 탐색).
-  function homeCardSearchMatches() {
-    const query = state.homeCardSearch.trim().toLowerCase();
-    const filters = homeCardFilters();
-    const hasFilter = activeHomeFilterCount() > 0;
-    if (!query && !hasFilter) return [];
-    const compactQuery = normalizeCatalogQuery(state.homeCardSearch);
-    const formQuery = normalizeCatalogQuery(filters.form);
-    return CARD_CATALOG.filter((card) => {
-      if (filters.type !== "all" && card.type !== filters.type) return false;
-      if (!cardHasAnyColor(card, filters.colors)) return false;
-      if (filters.levels.length && !filters.levels.includes(card.level)) return false;
-      if (filters.attributes.length && !filters.attributes.includes(card.attribute)) return false;
-      if (formQuery && !normalizeCatalogQuery(card.form).includes(formQuery)) return false;
-      if (filters.setPrefix !== "all" && cardSetPrefix(card) !== filters.setPrefix) return false;
-      if (!query) return true;
-      if (cardNumberMatchesQuery(card.no, query)) return true;
-      return catalogTextMatches(card, query, compactQuery);
-    }).sort(compareCatalogCards);
+  function shownCardCount(scope) {
+    const shown = state.shownCards[scope];
+    return shown?.request === JSON.stringify(cardSearchRequest(scope)) ? shown.count : CARD_RESULT_PAGE[scope];
   }
 
-  function renderHomeCardSearchResults() {
-    if (!state.homeCardSearch.trim() && !activeHomeFilterCount()) {
-      return `<div class="home-card-search-hint">카드 이름·번호로 찾거나, '상세'를 눌러 색·레벨·종류로 검색할 수 있습니다.</div>`;
-    }
-    const all = homeCardSearchMatches();
-    if (!all.length) {
-      return `<div class="home-card-search-hint">검색 결과가 없습니다. 번호는 BT1-084, bt1 084처럼 입력해도 되고, 상세 필터를 줄여보세요.</div>`;
-    }
-    const cards = all.slice(0, HOME_CARD_SEARCH_LIMIT);
-    const countLine = `<div class="home-card-search-count">${all.length}종 검색됨${
-      all.length > HOME_CARD_SEARCH_LIMIT ? ` · 상위 ${HOME_CARD_SEARCH_LIMIT}종 표시 (검색어를 좁히면 더 정확해요)` : ""
-    }</div>`;
-    return countLine + cards
-      .map((card) => {
-        const imageSrc = catalogImageSource(card);
-        const no = escapeHTML(card.no);
-        return `
-          <button class="home-card-result" type="button" data-action="preview-catalog-card" data-card-no="${no}" title="${no} ${escapeHTML(card.name)}">
-            <span class="home-card-result-thumb">${
-              imageSrc
-                ? `<img src="${escapeHTML(imageSrc)}" alt="${escapeHTML(card.name)}" loading="lazy" />`
-                : `<span>${no}</span>`
-            }</span>
-            <span class="home-card-result-info">
-              <strong>${escapeHTML(card.name)}</strong>
-              <small>${no} · ${escapeHTML(catalogMetaText(card))}</small>
-            </span>
-          </button>
-        `;
-      })
-      .join("");
+  function renderShowMoreCards(scope, total) {
+    const rest = total - shownCardCount(scope);
+    if (rest <= 0) return "";
+    return `<button class="control-button show-more-cards" type="button" data-action="show-more-cards" data-scope="${scope}">더 보기 (${rest.toLocaleString("ko-KR")}종 남음)</button>`;
   }
 
-  // 카탈로그의 실제 유형(파충류형 등, "형"으로 끝나는 종족) 목록을 빈도 내림차순으로.
-  // 자유 텍스트로는 정확한 명칭을 모르면 헛검색이 나므로 datalist로 선택지를 제공한다.
-  let catalogFormOptionsCache = null;
-  function catalogFormOptions() {
-    if (catalogFormOptionsCache) return catalogFormOptionsCache;
-    const counts = new Map();
-    CARD_CATALOG.forEach((card) => {
-      if (!card.form) return;
-      card.form.split(/[,，]/).forEach((token) => {
-        const value = token.trim();
-        if (value.endsWith("형")) counts.set(value, (counts.get(value) || 0) + 1);
-      });
+  // 이미 그린 카드는 그대로 두고 버튼 자리에 다음 묶음을 이어 붙인다(스크롤 위치와 이미지 유지).
+  function showMoreCards(button) {
+    const scope = button.dataset.scope;
+    const request = cardSearchRequest(scope);
+    const cards = searchCards(request);
+    const from = shownCardCount(scope);
+    state.shownCards[scope] = { request: JSON.stringify(request), count: from + CARD_RESULT_PAGE[scope] };
+    const renderCard = scope === "home" ? renderHomeCardResult : renderCatalogCard;
+    const list = button.parentElement;
+    const position = [...list.children].indexOf(button);
+    button.outerHTML = cards.slice(from, shownCardCount(scope)).map(renderCard).join("") + renderShowMoreCards(scope, cards.length);
+    // 키보드로 눌렀을 때 초점이 사라지지 않게 새로 나온 첫 카드로 옮긴다.
+    const next = list.children[position];
+    (next?.matches("button") ? next : next?.querySelector("button"))?.focus({ preventScroll: true });
+  }
+
+  // 결과만 갱신할 때도 "상세 N" 배지와 초기화 버튼이 필터 수를 따라가게 한다.
+  function updateFilterCount(scope) {
+    const count = scope === "home" ? activeFilterCount(state.homeCardFilters) : activeFilterCount(state.deckCardFilters);
+    document.querySelectorAll(`[data-filter-count="${scope}"]`).forEach((label) => {
+      label.textContent = count ? `상세 ${count}` : "상세";
     });
-    catalogFormOptionsCache = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([value]) => value);
-    return catalogFormOptionsCache;
+    document.querySelectorAll(`[data-filter-reset="${scope}"]`).forEach((button) => {
+      button.disabled = !count;
+    });
   }
 
-  function renderHomeFilterChip(group, value, label, options = {}) {
-    const filters = homeCardFilters();
-    const active = Array.isArray(filters[group]) && filters[group].includes(value);
+  function renderHomeCardResult(card) {
+    const imageSrc = catalogImageSource(card);
+    const no = escapeHTML(card.no);
     return `
-      <button class="deck-filter-chip ${active ? "active" : ""} ${options.color ? "color-chip" : ""}" type="button"
-        data-action="toggle-home-filter-value" data-filter-group="${escapeHTML(group)}" data-filter-value="${escapeHTML(value)}"
-        aria-pressed="${active ? "true" : "false"}">
-        ${options.color ? `<span class="color-dot" style="--dot-color: ${escapeHTML(colorMap[value] || colorMap.blue)}"></span>` : ""}
-        ${escapeHTML(label)}
+      <button class="home-card-result" type="button" data-action="preview-catalog-card" data-card-no="${no}" title="${no} ${escapeHTML(card.name)}">
+        <span class="home-card-result-thumb">${
+          imageSrc
+            ? `<img src="${escapeHTML(imageSrc)}" alt="${escapeHTML(card.name)}" loading="lazy" />`
+            : `<span>${no}</span>`
+        }</span>
+        <span class="home-card-result-info">
+          <strong>${escapeHTML(card.name)}</strong>
+          <small>${no} · ${escapeHTML(catalogMetaText(card))}</small>
+        </span>
       </button>
     `;
   }
 
-  function renderHomeSearchAdvanced() {
-    if (!state.homeSearchAdvancedOpen) return "";
-    const filters = homeCardFilters();
-    const setPrefixes = catalogSetPrefixes();
-    const levelOptions = ["2", "3", "4", "5", "6", "7"];
+  // 검색어 없이 상세 조건만으로도 찾을 수 있다.
+  function renderHomeCardSearchResults() {
+    if (!state.homeCardSearch.trim() && !activeFilterCount(state.homeCardFilters)) {
+      return `<div class="home-card-search-hint">이름, 번호, 효과로 찾습니다. 띄어쓰기로 조건을 더할 수 있습니다. 예: 레드 아구몬, bt21 블로커, ㅇㄱㅁ</div>`;
+    }
+    const cards = searchCards(cardSearchRequest("home"));
+    if (!cards.length) {
+      return `<div class="home-card-search-hint">검색 결과가 없습니다. 단어를 줄이거나 상세 조건을 풀어 보세요.</div>`;
+    }
     return `
-      <div class="deck-advanced-search home-advanced-search">
-        <div class="deck-advanced-head">
-          <strong>상세 검색</strong>
-          <button class="quiet-button" type="button" data-action="clear-home-filters" ${activeHomeFilterCount() ? "" : "disabled"}>초기화</button>
-        </div>
-        <div class="deck-filter-section">
-          <span>색상</span>
-          <div class="deck-filter-chips">
-            ${Object.entries(colorLabels)
-              .map(([color, label]) => renderHomeFilterChip("colors", color, label, { color: true }))
-              .join("")}
-          </div>
-        </div>
-        <div class="deck-filter-section">
-          <span>Lv</span>
-          <div class="deck-filter-chips compact">
-            ${levelOptions.map((level) => renderHomeFilterChip("levels", level, `Lv.${level}`)).join("")}
-          </div>
-        </div>
-        <div class="deck-filter-section">
-          <span>속성</span>
-          <div class="deck-filter-chips compact">
-            ${["백신종", "데이터종", "바이러스종", "프리", "배리어블종", "불명"]
-              .map((attr) => renderHomeFilterChip("attributes", attr, attr))
-              .join("")}
-          </div>
-        </div>
-        <div class="deck-filter-grid">
-          <label class="field">
-            <span>유형</span>
-            <input class="input" type="search" value="${escapeHTML(filters.form)}" placeholder="목록에서 고르거나 입력 (예: 머신형)" aria-label="유형 검색" list="home-form-options" data-home-form-filter autocomplete="off" />
-            <datalist id="home-form-options">
-              ${catalogFormOptions().map((form) => `<option value="${escapeHTML(form)}"></option>`).join("")}
-            </datalist>
-          </label>
-          <label class="field">
-            <span>종류</span>
-            <select class="select" data-home-filter-select="type">
-              <option value="all"${selectedAttr(filters.type, "all")}>전체</option>
-              ${Object.entries(cardTypeLabels)
-                .filter(([type]) => type !== "other")
-                .map(([type, label]) => `<option value="${type}"${selectedAttr(filters.type, type)}>${label}</option>`)
-                .join("")}
-            </select>
-          </label>
-          <label class="field">
-            <span>수록 코드</span>
-            <select class="select" data-home-filter-select="setPrefix">
-              <option value="all"${selectedAttr(filters.setPrefix, "all")}>전체</option>
-              ${setPrefixes.map((prefix) => `<option value="${escapeHTML(prefix)}"${selectedAttr(filters.setPrefix, prefix)}>${escapeHTML(prefix)}</option>`).join("")}
-            </select>
-          </label>
-        </div>
-      </div>
+      <div class="home-card-search-count">${cards.length.toLocaleString("ko-KR")}종 검색됨</div>
+      ${cards.slice(0, shownCardCount("home")).map(renderHomeCardResult).join("")}
+      ${renderShowMoreCards("home", cards.length)}
     `;
   }
 
   function renderHomeCardSearch() {
-    const activeCount = activeHomeFilterCount();
+    const activeCount = activeFilterCount(state.homeCardFilters);
+    const advancedPanel = state.homeSearchAdvancedOpen
+      ? renderCardFilterPanel({
+          scope: "home",
+          filters: state.homeCardFilters,
+          className: "home-advanced-search",
+          clearAction: "clear-home-filters",
+          showType: true,
+        })
+      : "";
     return `
       <article class="home-panel home-card-search">
         <div class="home-card-search-head">
           <strong>카드 검색</strong>
-          <input class="input" type="search" value="${escapeHTML(state.homeCardSearch)}" placeholder="카드명·번호·효과 (예: 오메가몬, BT1-084)" aria-label="카드 검색" data-home-card-search autocomplete="off" />
-          <button class="control-button home-search-detail-button ${state.homeSearchAdvancedOpen || activeCount ? "active" : ""}" type="button" data-action="toggle-home-search-advanced" aria-expanded="${state.homeSearchAdvancedOpen ? "true" : "false"}">
-            상세${activeCount ? ` ${activeCount}` : ""}
-          </button>
+          <input class="input" type="search" value="${escapeHTML(state.homeCardSearch)}" placeholder="예: 레드 아구몬" aria-label="카드 검색" data-home-card-search autocomplete="off" />
+          <button class="control-button home-search-detail-button ${state.homeSearchAdvancedOpen || activeCount ? "active" : ""}" type="button" data-action="toggle-home-search-advanced" data-filter-count="home" aria-expanded="${state.homeSearchAdvancedOpen ? "true" : "false"}">상세${activeCount ? ` ${activeCount}` : ""}</button>
         </div>
-        ${renderHomeSearchAdvanced()}
+        ${advancedPanel}
         <div class="home-card-search-results" data-home-card-search-results>${renderHomeCardSearchResults()}</div>
       </article>
     `;
@@ -1037,7 +969,11 @@
 
   function updateHomeCardSearchResults() {
     const container = document.querySelector("[data-home-card-search-results]");
-    if (container) container.innerHTML = renderHomeCardSearchResults();
+    if (container) {
+      container.innerHTML = renderHomeCardSearchResults();
+      container.scrollTop = 0;
+    }
+    updateFilterCount("home");
   }
 
   function renderAuthControlsInner() {
@@ -1221,11 +1157,15 @@
     return colorLabels[String(color || "").toLowerCase()] || "";
   }
 
+  function cardColorText(card) {
+    return [card.color, card.color2].map(colorLabel).filter(Boolean).join("/");
+  }
+
   function catalogMetaText(card) {
     return [
       card.level ? `Lv.${card.level}` : "",
       cardTypeLabel(card.type),
-      colorLabel(card.color),
+      cardColorText(card),
       card.rarity,
     ]
       .filter(Boolean)
@@ -1325,17 +1265,7 @@
     if (!normalized) return null;
     const catalogCard = catalogCardByNumber(normalized);
     if (catalogCard) {
-      return {
-        no: catalogCard.no,
-        level: catalogCard.level,
-        name: catalogCard.name,
-        type: catalogCard.type,
-        color: catalogCard.color,
-        rarity: catalogCard.rarity,
-        attribute: catalogCard.attribute || "",
-        form: catalogCard.form || "",
-        img: catalogImageSource(catalogCard),
-      };
+      return { ...catalogCard, img: catalogImageSource(catalogCard), setLabel: setLabel(catalogCard) };
     }
     const draftCard = state.deckDraftCards.find((card) => normalizeCardNumber(card.cardNumber) === normalized);
     const savedCard = data.decks.flatMap((deck) => deckCards(deck)).find((card) => normalizeCardNumber(card.cardNumber) === normalized);
@@ -1373,137 +1303,6 @@
     fallback.className = "deck-row-thumb-empty";
     fallback.textContent = cardNumber.slice(0, 2) || "?";
     wrapper.append(fallback);
-  }
-
-  // 카드 번호(이름/색/종류 제외) 텍스트
-  function catalogSearchText(card) {
-    const eff = KOREAN_CARD_EFFECTS[card.no] || {};
-    const effectText = `${eff.mainEffect || ""} ${eff.sourceEffect || ""} ${eff.securityEffect || ""} ${eff.altEffect || ""}`;
-    // 속성(백신종 등)·유형(성수형 등)도 메인 검색어로 잡히도록 포함한다.
-    return `${card.name} ${cardTypeLabel(card.type)} ${colorLabel(card.color)} ${colorLabel(card.color2)} ${card.rarity} ${card.attribute || ""} ${card.form || ""} ${effectText}`.toLowerCase();
-  }
-
-  // 카드명·종류·색·레어도 + 효과 텍스트를 합친 검색 인덱스(번호→{text, compact}).
-  // 정적 데이터(KOREAN_CARD_EFFECTS)라 1회만 만들어 키 입력마다 재사용한다.
-  let catalogSearchIndex = null;
-  function catalogSearchEntry(card) {
-    if (!catalogSearchIndex) {
-      catalogSearchIndex = new Map();
-      CARD_CATALOG.forEach((item) => {
-        const text = catalogSearchText(item);
-        catalogSearchIndex.set(item.no, { text, compact: normalizeCatalogQuery(text) });
-      });
-    }
-    const hit = catalogSearchIndex.get(card.no);
-    if (hit) return hit;
-    const text = catalogSearchText(card);
-    return { text, compact: normalizeCatalogQuery(text) };
-  }
-
-  // 카드 어디든(이름/효과/색/종류) 질의가 포함되면 매칭. compact는 공백·기호 제거 비교.
-  function catalogTextMatches(card, query, compactQuery) {
-    const entry = catalogSearchEntry(card);
-    if (entry.text.includes(query)) return true;
-    return Boolean(compactQuery) && entry.compact.includes(compactQuery);
-  }
-
-  // 카드 번호 검색은 세트코드 경계를 인식한다.
-  // "bt21" → 세트코드가 bt21로 시작하는 카드(BT21-xxx)만 매칭, BT2-1xx 는 제외.
-  function cardNumberMatchesQuery(cardNo, rawQuery) {
-    const q = String(rawQuery || "").toLowerCase().trim().replace(/\s+/g, "");
-    if (!q) return false;
-    const no = String(cardNo || "").toLowerCase();
-    if (q.includes("-")) return no.includes(q); // 하이픈 포함 질의는 경계가 보존되므로 부분일치
-    const [setCode, cardPart = ""] = no.split("-");
-    if (/^\d+$/.test(q)) return cardPart.startsWith(q); // 숫자만 → 카드번호로 검색
-    if (setCode.startsWith(q)) return true; // 세트코드 검색 (bt21 → BT21만)
-    if (q === setCode + cardPart) return true; // 하이픈 없는 전체 번호 정확검색
-    return false;
-  }
-
-  function deckCardFilters() {
-    return state.deckCardFilters || createDefaultDeckCardFilters();
-  }
-
-  function cardSetPrefix(card) {
-    const match = String(card?.no || "").match(/^[A-Z]+/);
-    return match?.[0] || "기타";
-  }
-
-  function catalogSetPrefixes() {
-    return [...new Set(CARD_CATALOG.map(cardSetPrefix))]
-      .filter(Boolean)
-      .sort((a, b) => a.localeCompare(b, "ko", { numeric: true }));
-  }
-
-  function cardHasAnyColor(card, selectedColors) {
-    if (!selectedColors.length) return true;
-    return selectedColors.includes(card.color) || selectedColors.includes(card.color2);
-  }
-
-  function catalogSortValue(card) {
-    const prefix = cardSetPrefix(card);
-    const number = Number(String(card.no || "").match(/\d+/)?.[0] || 0);
-    return { prefix, number };
-  }
-
-  function compareCatalogCards(a, b) {
-    const filters = deckCardFilters();
-    if (filters.sort === "latest") {
-      const aKey = catalogSortValue(a);
-      const bKey = catalogSortValue(b);
-      return catalogNumericCollator.compare(bKey.prefix, aKey.prefix) || bKey.number - aKey.number || b.index - a.index;
-    }
-    if (filters.sort === "number") return catalogNumericCollator.compare(a.no, b.no);
-    if (filters.sort === "level") return (Number(a.level) || 99) - (Number(b.level) || 99) || catalogNumericCollator.compare(a.no, b.no);
-    if (filters.sort === "name") return catalogNameCollator.compare(a.name, b.name) || catalogNumericCollator.compare(a.no, b.no);
-    return a.index - b.index;
-  }
-
-  function activeDeckAdvancedFilterCount() {
-    const filters = deckCardFilters();
-    return (
-      filters.colors.length +
-      filters.levels.length +
-      (filters.setPrefix !== "all" ? 1 : 0) +
-      (filters.sort !== "catalog" ? 1 : 0)
-    );
-  }
-
-  // 필터·검색·정렬이 그대로면(카드 +/- 는 이것들을 바꾸지 않는다) 4,480종 필터+정렬을
-  // 다시 돌리지 않고 캐시한다. 한 번의 덱빌더 렌더에서도 결과 수·목록 등 3곳이 호출하므로
-  // 캐시 적중만으로 큰 비용을 아낀다. CARD_CATALOG 재할당(데이터 갱신) 시 참조가 달라져 자동 무효화.
-  let catalogPoolCache = null;
-  function filteredCatalogCardPool() {
-    const filters = deckCardFilters();
-    const cacheKey = [
-      state.deckCardType,
-      state.deckCardSearch,
-      filters.colors.join(","),
-      filters.levels.join(","),
-      filters.setPrefix,
-      filters.sort,
-    ].join("|");
-    if (catalogPoolCache && catalogPoolCache.catalog === CARD_CATALOG && catalogPoolCache.key === cacheKey) {
-      return catalogPoolCache.pool;
-    }
-    const query = state.deckCardSearch.trim().toLowerCase();
-    const compactQuery = normalizeCatalogQuery(state.deckCardSearch);
-    const pool = CARD_CATALOG.filter((card) => {
-      if (state.deckCardType !== "all" && card.type !== state.deckCardType) return false;
-      if (!cardHasAnyColor(card, filters.colors)) return false;
-      if (filters.levels.length && !filters.levels.includes(card.level)) return false;
-      if (filters.setPrefix !== "all" && cardSetPrefix(card) !== filters.setPrefix) return false;
-      if (!query) return true;
-      if (cardNumberMatchesQuery(card.no, query)) return true;
-      return catalogTextMatches(card, query, compactQuery);
-    }).sort(compareCatalogCards);
-    catalogPoolCache = { catalog: CARD_CATALOG, key: cacheKey, pool };
-    return pool;
-  }
-
-  function filteredCatalogCards() {
-    return filteredCatalogCardPool().slice(0, CARD_BROWSER_LIMIT);
   }
 
   function recentMatchDefaults() {
@@ -2670,8 +2469,6 @@
     renderDeckThumb,
     renderDeckThumbSections,
     renderManualCardInput,
-    renderDeckFilterChip,
-    renderDeckAdvancedSearch,
     renderDeckBuilder,
   } = window.JJM.viewsModals.createModalViews({
     getData: () => data,
@@ -2679,9 +2476,7 @@
     previewParallelCache,
     effectLoadingCards,
     colorMap,
-    colorLabels,
     cardTypeLabels,
-    CARD_BROWSER_LIMIT,
     CARD_CATALOG,
     DECK_LIMITS,
     KOREAN_CARD_PREVIEWS,
@@ -2708,9 +2503,10 @@
     suggestedTournamentStage,
     tournamentRoundProgress,
     deckReadiness,
-    activeDeckAdvancedFilterCount,
+    activeFilterCount,
     availableCopiesForCard,
     cacheDeckDraftForm,
+    cardColorText,
     cardDisplayName,
     cardMetaText,
     cardPreviewData,
@@ -2718,16 +2514,12 @@
     catalogCardToDraft,
     catalogImageSource,
     catalogMetaText,
-    catalogSetPrefixes,
     checkedAttr,
-    colorLabel,
-    deckCardFilters,
     deckCardImageSource,
     deckCountSummary,
     deckLevelCounts,
     deckLimitViolation,
-    filteredCatalogCardPool,
-    filteredCatalogCards,
+    deckSearchCards,
     findCalendarEvent,
     localDateStr,
     localTimeStr,
@@ -2736,7 +2528,10 @@
     recentMatchDefaults,
     recentOpponentOptions,
     remoteCardImageUrl,
+    renderCardFilterPanel,
+    renderShowMoreCards,
     selectedAttr,
+    shownCardCount,
     sortDeckCardsBy,
   });
 
@@ -2744,11 +2539,11 @@
     const catalogGrid = document.querySelector(".catalog-grid");
     if (!catalogGrid) return;
     catalogGrid.innerHTML = renderCatalogGridContent();
-    const resultCount = document.querySelector(".deck-advanced-result-count");
-    const total = filteredCatalogCardPool().length;
-    if (resultCount) resultCount.textContent = `${total}종 검색됨 · 최대 ${CARD_BROWSER_LIMIT}종 표시`;
-    const flowCount = document.querySelector("[data-builder-result-count]");
-    if (flowCount) flowCount.textContent = `${total.toLocaleString("ko-KR")}종 검색됨`;
+    catalogGrid.scrollTop = 0;
+    document.querySelectorAll("[data-builder-result-count]").forEach((label) => {
+      label.textContent = `${deckSearchCards().length.toLocaleString("ko-KR")}종 검색됨`;
+    });
+    updateFilterCount("deck");
   }
 
   function commitDeckCardSearch(input) {
@@ -2875,18 +2670,8 @@
     state.deckCardType = "all";
     state.deckAdvancedOpen = false;
     state.deckBuilderView = "catalog";
-    state.deckCardFilters = createDefaultDeckCardFilters();
-  }
-
-  function toggleDeckFilterValue(group, value) {
-    const filters = deckCardFilters();
-    const values = Array.isArray(filters[group]) ? [...filters[group]] : [];
-    const nextValues = values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
-    state.deckCardFilters = { ...filters, [group]: nextValues };
-  }
-
-  function setDeckFilterValue(key, value) {
-    state.deckCardFilters = { ...deckCardFilters(), [key]: value };
+    state.deckCardFilters = createDefaultCardFilters();
+    state.shownCards.deck = null;
   }
 
   function cacheDeckDraftForm(form) {
@@ -2986,7 +2771,8 @@
     normalizeMatchTypeName,
     normalizeCardNumber,
     normalizeLevel,
-    createDefaultDeckCardFilters,
+    createDefaultCardFilters,
+    toggleFilterValue,
     isAdminUser,
     saveData,
     cloneDataSnapshot,
@@ -3056,7 +2842,7 @@
     savePersonalEvent,
     startDeckDraft,
     statsPeriodFromValue,
-    toggleDeckFilterValue,
+    showMoreCards,
     upsertTournamentEvent,
   });
 
@@ -3164,6 +2950,8 @@
         commitDeckCardSearch(deckCardSearch);
         return;
       }
+      // 유형 입력칸에서 Enter 를 눌러도 덱이 저장되지 않게 한다.
+      if (document.activeElement?.matches?.("[data-deck-form-filter]")) return;
       handleDeckSubmit(event.target);
     }
     if (event.target.id === "deck-import-form") handleDeckImportSubmit(event.target);
@@ -3340,14 +3128,13 @@
     const deckFilterSelect = event.target.closest("[data-deck-filter-select]");
     if (deckFilterSelect) {
       cacheDeckDraftForm(event.target.closest("#deck-form"));
-      setDeckFilterValue(deckFilterSelect.dataset.deckFilterSelect, deckFilterSelect.value);
+      state.deckCardFilters = { ...state.deckCardFilters, [deckFilterSelect.dataset.deckFilterSelect]: deckFilterSelect.value };
       renderKeepingDeckScroll();
       return;
     }
     const homeFilterSelect = event.target.closest("[data-home-filter-select]");
     if (homeFilterSelect) {
-      const key = homeFilterSelect.dataset.homeFilterSelect;
-      state.homeCardFilters = { ...homeCardFilters(), [key]: homeFilterSelect.value };
+      state.homeCardFilters = { ...state.homeCardFilters, [homeFilterSelect.dataset.homeFilterSelect]: homeFilterSelect.value };
       render();
       return;
     }
@@ -3399,10 +3186,19 @@
     // 유형(form) 텍스트 필터: 결과만 부분 갱신해 입력 포커스를 유지.
     const homeFormFilterInput = event.target.closest("[data-home-form-filter]");
     if (homeFormFilterInput) {
-      state.homeCardFilters = { ...homeCardFilters(), form: homeFormFilterInput.value };
+      state.homeCardFilters = { ...state.homeCardFilters, form: homeFormFilterInput.value };
       clearTimeout(homeSearchTimer);
       if (!event.isComposing) {
         homeSearchTimer = setTimeout(updateHomeCardSearchResults, 180);
+      }
+      return;
+    }
+    const deckFormFilter = event.target.closest("[data-deck-form-filter]");
+    if (deckFormFilter) {
+      state.deckCardFilters = { ...state.deckCardFilters, form: deckFormFilter.value };
+      clearTimeout(deckSearchTimer);
+      if (!event.isComposing) {
+        deckSearchTimer = setTimeout(updateDeckCatalogResults, 180);
       }
       return;
     }
@@ -3456,8 +3252,14 @@
     // 유형(form) 텍스트 필터: 결과만 부분 갱신해 입력 포커스를 유지한다.
     const homeFormFilter = event.target.closest("[data-home-form-filter]");
     if (homeFormFilter) {
-      state.homeCardFilters = { ...homeCardFilters(), form: homeFormFilter.value };
+      state.homeCardFilters = { ...state.homeCardFilters, form: homeFormFilter.value };
       updateHomeCardSearchResults();
+      return;
+    }
+    const deckFormFilter = event.target.closest("[data-deck-form-filter]");
+    if (deckFormFilter) {
+      state.deckCardFilters = { ...state.deckCardFilters, form: deckFormFilter.value };
+      updateDeckCatalogResults();
       return;
     }
     const deckCardSearch = event.target.closest("[data-deck-card-search]");

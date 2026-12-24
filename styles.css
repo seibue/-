@@ -604,7 +604,7 @@ button:disabled {
 }
 
 .home-card-search-head .input {
-  flex: 1 1 220px;
+  flex: 1 1 150px;
   min-width: 0;
 }
 
@@ -728,10 +728,8 @@ button:disabled {
   color: var(--muted);
   font-size: 11px;
   font-weight: 700;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  line-height: 1.4;
+  word-break: keep-all;
 }
 
 .starter-card {
@@ -3132,13 +3130,13 @@ button:disabled {
 
 .modal-panel {
   width: min(100%, 440px);
-  max-height: calc(100vh - 32px);
+  max-height: calc(100vh - 36px);
   overflow: auto;
   box-shadow: var(--shadow);
 }
 
 .deck-modal-panel {
-  width: min(98vw, 1700px);
+  width: min(100%, 1700px);
 }
 
 .card-preview-backdrop {
@@ -3800,10 +3798,6 @@ button:disabled {
   gap: 7px;
 }
 
-.deck-filter-chips.compact {
-  gap: 6px;
-}
-
 .deck-filter-chip {
   min-height: 34px;
   display: inline-flex;
@@ -3833,12 +3827,26 @@ button:disabled {
 
 .deck-filter-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 10px 8px;
 }
 
 .deck-filter-grid .field {
+  align-content: start;
   gap: 6px;
+}
+
+.filter-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.show-more-cards {
+  grid-column: 1 / -1;
+  justify-self: center;
+  min-width: 200px;
 }
 
 .mobile-builder-summary {
@@ -5606,24 +5614,38 @@ button:disabled {
     display: none;
   }
 
-  .deck-advanced-head {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
   .deck-filter-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .deck-filter-chips,
-  .deck-filter-chips.compact {
+  .deck-filter-grid .field.wide,
+  .deck-filter-grid .field.range {
+    grid-column: 1 / -1;
+  }
+
+  .deck-filter-grid .field.range {
+    grid-template-columns: 42px minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .deck-filter-chips {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(var(--chip-min, 60px), 1fr));
+  }
+
+  .deck-filter-chips.levels {
+    --chip-min: 40px;
+  }
+
+  .deck-filter-chips.attributes {
+    --chip-min: 88px;
   }
 
   .deck-filter-chip {
     min-width: 0;
+    min-height: 40px;
     width: 100%;
+    padding: 7px 4px;
   }
 
   .hub-layout {

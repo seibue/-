@@ -158,6 +158,88 @@ test("홈 카드 검색: 속성 칩 + 유형 텍스트로 좁혀 검색된다", 
   expect(after).toBeGreaterThan(0);
 });
 
+test("홈 카드 검색: 띄어쓴 단어를 모두 만족하는 카드만, 초성으로도 찾는다", async ({ page }) => {
+  await gotoApp(page);
+  const search = page.locator("[data-home-card-search]");
+  const results = page.locator("[data-home-card-search-results] .home-card-result");
+
+  await search.fill("bt21 블로커");
+  await expect(page.locator(".home-card-search-count")).toBeVisible();
+  const titles = await results.evaluateAll((cards) => cards.map((card) => card.title));
+  expect(titles.length).toBeGreaterThan(0);
+  expect(titles.every((title) => title.startsWith("BT21-"))).toBe(true);
+
+  await search.fill("ㅇㄱㅁ");
+  await expect(results.first()).toContainText("아구몬");
+
+  await search.fill("없는카드이름");
+  await expect(page.locator(".home-card-search-hint")).toContainText("검색 결과가 없습니다");
+});
+
+test("홈 카드 검색: 수록 제품으로 고르고 '더 보기'로 이어서 본다", async ({ page }) => {
+  await gotoApp(page);
+  await page.locator('[data-action="toggle-home-search-advanced"]').click();
+  const setSelect = page.locator('[data-home-filter-select="set"]');
+  const results = page.locator("[data-home-card-search-results] .home-card-result");
+  const more = page.locator('[data-action="show-more-cards"]');
+
+  await setSelect.selectOption("BT");
+  await expect(results).toHaveCount(300);
+  await more.click();
+  await expect(results).toHaveCount(600);
+
+  // 조건을 바꾸면 처음 개수로 돌아가고, 다 보이면 버튼이 없다
+  await setSelect.selectOption("EX");
+  await expect(results).toHaveCount(300);
+  await setSelect.selectOption("BT24");
+  await expect(results.first()).toHaveAttribute("title", /^BT24-/);
+  await expect(more).toHaveCount(0);
+
+  // 카드 미리보기에 코스트, DP, 수록 제품이 나온다
+  await results.first().click();
+  await expect(page.locator(".card-preview-korean dl")).toContainText("수록 제품");
+  await expect(page.locator(".card-preview-korean dl")).toContainText("BT24 TIME STRANGER");
+});
+
+test("덱 빌더 상세 검색: 유형 칸에서 Enter 를 눌러도 덱이 저장되지 않는다", async ({ page }) => {
+  await gotoApp(page);
+  await page.locator('[data-tab="decks"]').first().click();
+  await page.locator('[data-action="open-deck"]').click();
+  await page.locator('#deck-form input[name="name"]').fill("e2e 유형 검색");
+  // PC 는 "상세" 버튼, 모바일은 "상세" 탭
+  await page.locator('[data-action="toggle-deck-advanced-search"]:visible, [data-action="deck-builder-tab"][data-view="advanced"]:visible').click();
+
+  const form = page.locator("[data-deck-form-filter]:visible");
+  await form.fill("로얄 나이츠");
+  // 입력하는 동안 초점을 잃지 않고 결과 수와 배지만 바뀐다
+  await expect(page.locator('[data-filter-count="deck"]:visible')).toHaveText("상세 1");
+  await expect(form).toBeFocused();
+  await form.press("Enter");
+  await expect(page.locator("#deck-form")).toBeVisible();
+  await expect(page.locator('#deck-form input[name="name"]')).toHaveValue("e2e 유형 검색");
+
+  await page.locator('[data-action="clear-deck-advanced-search"]:visible').click();
+  await expect(page.locator('[data-filter-count="deck"]:visible')).toHaveText("상세");
+});
+
+test("덱 빌더: '더 보기'로 늘린 목록이 카드를 추가해도 그대로다", async ({ page }) => {
+  await gotoApp(page);
+  await page.locator('[data-tab="decks"]').first().click();
+  await page.locator('[data-action="open-deck"]').click();
+  const cards = page.locator(".catalog-grid .catalog-card");
+  await expect(cards).toHaveCount(72);
+  await page.locator('.catalog-grid [data-action="show-more-cards"]').click();
+  await expect(cards).toHaveCount(144);
+
+  await cards.nth(100).locator('.catalog-info[data-action="add-catalog-card"]').click();
+  await expect(cards.nth(100)).toHaveClass(/in-deck/);
+  await expect(cards).toHaveCount(144);
+
+  // 새로 검색하면 처음 개수부터 보여 준다
+  await page.locator("[data-deck-card-search]").fill("레드 디지몬");
+  await expect(cards).toHaveCount(72);
+});
+
 test("접근성: Escape 닫기 + Tab 포커스 트랩 + 토스트 라이브 리전 상시", async ({ page }) => {
   await gotoApp(page);
   // 라이브 리전은 토스트가 없어도 DOM에 존재

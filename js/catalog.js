@@ -26,24 +26,8 @@
       return cleaned.replace(/[^A-Z0-9-]/g, "");
     }
 
-    function normalizeCatalogQuery(value) {
-      return String(value || "")
-        .trim()
-        .toLowerCase()
-        .replace(/[^a-z0-9가-힣]/gi, "");
-    }
-
     function normalizeLevel(value) {
       return String(value || "").replace(/\D/g, "").slice(0, 1);
-    }
-
-    function createDefaultDeckCardFilters() {
-      return {
-        colors: [],
-        levels: [],
-        setPrefix: "all",
-        sort: "catalog",
-      };
     }
 
     function normalizeCatalogCard(card, index = 0) {
@@ -62,15 +46,21 @@
         // 속성(백신종 등)·유형(파충류형 등) — 한국 공식 출처, 카드에 있을 때만.
         attribute: String(card.attribute || "").trim(),
         form: String(card.form || "").trim(),
+        // 아래는 검색용(js/card-search.js): 등장 코스트, 듀얼 카드를 옵션으로 쓸 때의 코스트, DP,
+        // 일본어 이름, 예전 번역 이름, 수록 제품(번호로 알 수 없을 때만).
+        cost: String(card.cost || ""),
+        dualCost: String(card.dualCost || ""),
+        dp: String(card.dp || ""),
+        jp: String(card.jp || "").trim(),
+        aka: String(card.aka || "").trim(),
+        set: String(card.set || ""),
         img: image,
       };
     }
 
     return {
       normalizeCardNumber,
-      normalizeCatalogQuery,
       normalizeLevel,
-      createDefaultDeckCardFilters,
       normalizeCatalogCard,
     };
   }

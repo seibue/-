@@ -1,3 +1,9 @@
 preview-server.cjs
 *.log
 deck-recipe-template.docx
+# 개발할 때만 쓰는 파일. 사이트가 부르지 않으므로 주소로 열리지 않게 뺀다.
+CLAUDE.md
+playwright.config.js
+/tests
+/tools
+/extension

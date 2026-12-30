@@ -596,7 +596,6 @@ button:disabled {
   display: flex;
   align-items: center;
   gap: 12px;
-  flex-wrap: wrap;
 }
 
 .home-card-search-head strong {
@@ -4027,8 +4026,7 @@ button:disabled {
   opacity: 0.58;
 }
 
-.catalog-info strong,
-.catalog-info small {
+.catalog-info strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -4042,6 +4040,7 @@ button:disabled {
 .catalog-info small {
   color: var(--muted);
   font-size: 11px;
+  line-height: 1.4;
 }
 
 .catalog-stepper {

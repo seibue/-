@@ -2608,6 +2608,7 @@
     previewParallelCache,
     effectLoadingCards,
     colorMap,
+    colorLabels,
     cardTypeLabels,
     cardDataStatus,
     DECK_LIMITS,

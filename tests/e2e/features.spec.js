@@ -296,3 +296,12 @@ test("대회 종류: 띄어쓰기를 고치기 전에 저장한 기록도 새 �
   await page.locator('[data-tab="tournaments"]').first().click();
   await expect(page.locator(".tournament-card .match-title").first()).toContainText("테이머 배틀");
 });
+
+test("덱 색상 칸은 색 이름으로 읽힌다", async ({ page }) => {
+  await gotoApp(page);
+  await page.locator('[data-tab="decks"]').first().click();
+  await page.locator('[data-action="edit-deck"]').first().click();
+  for (const name of ["레드", "블루", "옐로", "그린", "블랙", "퍼플", "화이트"]) {
+    await expect(page.locator(".swatch-row").getByRole("checkbox", { name })).toHaveCount(1);
+  }
+});

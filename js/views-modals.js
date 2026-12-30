@@ -21,6 +21,7 @@
       previewParallelCache,
       effectLoadingCards,
       colorMap,
+      colorLabels,
       cardTypeLabels,
       cardDataStatus,
       DECK_LIMITS,
@@ -697,12 +698,12 @@
             <div class="field">
               <span>색상</span>
               <div class="color-level-row">
-                <div class="swatch-row">
+                <div class="swatch-row" role="group" aria-label="색상">
                   ${Object.entries(colorMap)
                     .map(
                       ([color, hex]) => `
-                        <label class="swatch-option" title="${color}">
-                          <input type="checkbox" name="colors" value="${color}"${selectedColors.has(color) ? " checked" : ""} />
+                        <label class="swatch-option" title="${colorLabels[color]}">
+                          <input type="checkbox" name="colors" value="${color}" aria-label="${colorLabels[color]}"${selectedColors.has(color) ? " checked" : ""} />
                           <span style="--dot-color: ${hex}"></span>
                         </label>
                       `
@@ -759,7 +760,7 @@
             ${count ? `<span class="catalog-count">${count}</span>` : ""}
             <button class="catalog-info" type="button" data-action="add-catalog-card" data-card-no="${no}"${canAdd ? "" : " disabled"} aria-label="${no} 1장 추가">
               <strong>${escapeHTML(card.name)}</strong>
-              <small>${no} · ${escapeHTML(catalogMetaText(card))}</small>
+              <small>${escapeHTML(`${card.no} · ${catalogMetaText(card)}`.replaceAll(" ·", "\u00a0·"))}</small>
             </button>
             ${stepper}
           </article>

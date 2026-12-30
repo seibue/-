@@ -49,6 +49,7 @@ updateFile("index.html", [
   [/js\/views-decks\.js\?v=[^"]+/g, `js/views-decks.js?v=${version}`],
   [/js\/views-card-filters\.js\?v=[^"]+/g, `js/views-card-filters.js?v=${version}`],
   [/js\/views-modals\.js\?v=[^"]+/g, `js/views-modals.js?v=${version}`],
+  [/js\/dialog-history\.js\?v=[^"]+/g, `js/dialog-history.js?v=${version}`],
   [/js\/controller\.js\?v=[^"]+/g, `js/controller.js?v=${version}`],
   [/app\.js\?v=[^"]+/g, `app.js?v=${version}`],
 ]);

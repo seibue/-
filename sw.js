@@ -29,6 +29,7 @@ const CORE_ASSETS = [
   "/js/views-decks.js",
   "/js/views-card-filters.js",
   "/js/views-modals.js",
+  "/js/dialog-history.js",
   "/js/controller.js",
   "/app.js",
   "/manifest.webmanifest",

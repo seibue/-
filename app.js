@@ -1950,6 +1950,32 @@
       getData: () => data,
     });
   let lastRenderedDialog = "";
+
+  // 휴대폰에서 뒤로 가기를 누르면 앱에서 나가는 대신 맨 위에 열린 창을 닫는다.
+  const dialogHistory = window.JJM.dialogHistory.createDialogHistory({
+    history: window.history,
+    openCount: () => (state.modal ? 1 : 0) + (state.previewCardNo ? 1 : 0),
+    closeTop: closeTopDialog,
+  });
+  window.addEventListener("popstate", dialogHistory.handlePopState);
+
+  // 창에 적힌 내용. 창을 열었을 때와 비교해 적다 만 것이 있는지 본다.
+  let dialogInputAtOpen = "";
+  function dialogInput() {
+    const form = document.querySelector(".modal-panel form");
+    return JSON.stringify([form ? [...new FormData(form)] : [], state.deckDraftCards]);
+  }
+
+  // 뒤로 가기는 실수로 누르기 쉬우므로 적던 내용이 있으면 닫기 전에 묻는다.
+  function closeTopDialog() {
+    if (state.previewCardNo) {
+      closeCardPreview();
+      return true;
+    }
+    if (dialogInput() !== dialogInputAtOpen && !confirm("입력하던 내용이 있습니다.\n저장하지 않고 닫을까요?")) return false;
+    closeModal();
+    return true;
+  }
   function render() {
     // 헤더의 WIN 수치는 전체 전적 기준 실제 승률(통계 탭 '전체 승률'과 동일 계산). 기록 없으면 숨김.
     const overallRecord = statsFromMatches(data.matches);
@@ -2014,9 +2040,12 @@
         panel.focus({ preventScroll: true });
       }
     }
+    // 덱 수정 창은 카드를 넣고 뺄 때마다 다시 그리므로 처음 열 때 한 번만 적어 둔다.
+    if (state.modal && !(state.modal === "deck" && lastRenderedDialog === "deck")) dialogInputAtOpen = dialogInput();
     lastRenderedDialog = openedDialog;
   }
 
+    dialogHistory.sync();
   let pendingDeckScroll = null;
   let previewReturnScroll = null;
   // 카드번호 → 패럴렐(추가 일러스트) 이미지 URL 배열. 탐색이 끝난 카드만 저장(기본 일러는 제외).

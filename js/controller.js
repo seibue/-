@@ -99,6 +99,7 @@
       openDailySharePanel,
       printDraftDeckRecipe,
       rememberMatchDefaults,
+      mergeOpponents,
       render,
       renderKeepingDeckScroll,
       renderKeepingRegionScroll,
@@ -422,6 +423,11 @@
           panel?.querySelectorAll(".quick-fill-chip[data-action='fill-match-opponent']").forEach((button) => {
             button.classList.toggle("active", button.dataset.value === input?.value);
           });
+          return;
+        }
+        if (action === "open-opponent-merge") {
+          state.modal = "opponent-merge";
+          render();
           return;
         }
         if (action === "edit-match") {
@@ -1001,6 +1007,29 @@
         closeModal();
       }
 
+      function handleOpponentMergeSubmit(form) {
+        const formData = new FormData(form);
+        const keys = formData.getAll("opponentKey").map(String);
+        const target = String(formData.get("target") || "").trim();
+        if (!keys.length) {
+          alert("합칠 이름을 하나 이상 골라 주세요.");
+          return;
+        }
+        if (!target) {
+          alert("합친 뒤에 쓸 이름을 적어 주세요.");
+          return;
+        }
+        const snapshot = cloneDataSnapshot();
+        const changed = mergeOpponents(keys, target);
+        if (changed) {
+          saveRecoveryPoint(snapshot, "상대 이름 정리 전");
+          state.matchupOpponent = target;
+          saveData();
+          notifyUndo("상대 이름 정리됨", snapshot, `전적 ${changed}건의 상대 이름을 「${target}」 하나로 맞췄습니다.`);
+        }
+        closeModal();
+      }
+
       function handleTypeSubmit(form) {
         const formData = new FormData(form);
         const typeName = normalizeMatchTypeName(formData.get("typeName") || "");
@@ -1018,6 +1047,7 @@
       handleTournamentSubmit,
       handleDeckSubmit,
       handleTypeSubmit,
+      handleOpponentMergeSubmit,
     };
   }
 

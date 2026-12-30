@@ -73,7 +73,8 @@
       matchScoreValue,
       recentDeckOptions,
       recentMatchDefaults,
-      recentOpponentOptions,
+      opponentRows,
+      suggestOpponents,
       remoteCardImageUrl,
       renderCardDataNotice,
       renderCardFilterPanel,
@@ -137,6 +138,7 @@
         if (state.modal === "deck") return renderDeckModal();
         if (state.modal === "deck-import") return renderDeckImportModal();
         if (state.modal === "event") return renderEventModal();
+        if (state.modal === "opponent-merge") return renderOpponentMergeModal();
         return "";
       }
 
@@ -310,6 +312,51 @@
         `;
       }
 
+      // 상대 칸 아래 버튼들. 적기 시작하면 예전에 적은 이름 가운데 맞는 것을 보여 준다.
+      function renderOpponentChips(typed = "", current = typed) {
+        return suggestOpponents(typed, 6)
+          .map(
+            (opponent) => `
+              <button class="quick-fill-chip ${matchupOpponentKey(opponent) === matchupOpponentKey(current) ? "active" : ""}" type="button" data-action="fill-match-opponent" data-value="${escapeHTML(opponent)}">
+                vs ${escapeHTML(opponent)}
+              </button>
+            `
+          )
+          .join("");
+      }
+
+      function renderOpponentMergeModal() {
+        // 비슷한 이름이 나란히 놓이게 가나다순으로 늘어놓는다.
+        const rows = opponentRows().sort((a, b) => a.name.localeCompare(b.name, "ko"));
+        const body = `
+          <form class="form-grid" id="opponent-merge-form">
+            <p class="mini-text">같은 덱인데 다르게 적은 이름을 모두 고르고, 합친 뒤에 쓸 이름을 적어 주세요. 하나만 골라 이름을 고칠 수도 있습니다.</p>
+            <div class="opponent-name-list" role="group" aria-label="상대 이름">
+              ${rows
+                .map(
+                  (row) => `
+                    <label class="opponent-name-row">
+                      <input type="checkbox" name="opponentKey" value="${escapeHTML(row.key)}" data-name="${escapeHTML(row.name)}" data-total="${row.total}" />
+                      <span>${escapeHTML(row.name)}</span>
+                      <small>${row.total}전</small>
+                    </label>
+                  `
+                )
+                .join("")}
+            </div>
+            <label class="field">
+              <span>합친 뒤에 쓸 이름</span>
+              <input class="input" name="target" placeholder="예: 벨제브몬" autocomplete="off" />
+            </label>
+          </form>
+        `;
+        const actions = `
+          <button class="control-button" type="button" data-action="close-modal">취소</button>
+          <button class="primary-action" type="submit" form="opponent-merge-form">합치기</button>
+        `;
+        return modalFrame("상대 이름 정리", body, actions);
+      }
+
       function renderDeckImportModal() {
         const decks = getData().decks || [];
         const body = `
@@ -453,7 +500,6 @@
         const selectedTeamPosition = match?.teamPosition || suggestedTeamPosition(selectedTournamentId) || "A";
         const hasQuickDefaults = !match && Boolean(getData().settings?.quickMatchDefaults || getData().matches[0]);
         const recentDecks = match ? [] : recentDeckOptions(4);
-        const recentOpponents = match ? [] : recentOpponentOptions(6);
         const body = `
           <form class="form-grid match-form ${selectedMatchFormat === "match" ? "match-mode" : "single-mode"}${
             selectedRoundStage === "swiss" ? " swiss-mode" : ""
@@ -546,21 +592,7 @@
               <span>상대</span>
               <input class="input" name="opponent" value="${escapeHTML(defaultOpponent)}" placeholder="상대 이름 또는 덱" autocomplete="off" />
             </label>
-            ${
-              recentOpponents.length
-                ? `<div class="quick-chip-row" aria-label="최근 상대">
-                    ${recentOpponents
-                      .map(
-                        (opponent) => `
-                          <button class="quick-fill-chip ${matchupOpponentKey(opponent) === matchupOpponentKey(defaultOpponent) ? "active" : ""}" type="button" data-action="fill-match-opponent" data-value="${escapeHTML(opponent)}">
-                            vs ${escapeHTML(opponent)}
-                          </button>
-                        `
-                      )
-                      .join("")}
-                  </div>`
-                : ""
-            }
+            <div class="quick-chip-row" role="group" aria-label="예전에 적은 상대" data-opponent-chips>${match ? "" : renderOpponentChips("", defaultOpponent)}</div>
             <div class="form-row">
               <div class="field match-format-field">
                 <span>기록 방식</span>
@@ -996,6 +1028,7 @@
       imageIndexToArt,
       imageIndexFromArt,
       renderEventModal,
+      renderOpponentChips,
       renderKoreanCardPreview,
       renderCardEffectBlocks,
       renderCardEffectBlock,

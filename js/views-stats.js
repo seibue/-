@@ -252,6 +252,7 @@
                 }
               </select>
             </label>
+            ${matchupRows.length ? `<button class="control-button" type="button" data-action="open-opponent-merge">상대 이름 정리</button>` : ""}
           </div>
         </div>
         ${

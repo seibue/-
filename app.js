@@ -3,7 +3,7 @@
   const RECOVERY_KEY = "jeonjeokmon-recovery-point-v1";
   const DIAGNOSTIC_KEY = "jeonjeokmon-diagnostics-v1";
   const CARD_EFFECT_CACHE_KEY = "digimon-card-effect-cache-v5";
-  const APP_VERSION = "20261225-card-search-1";
+  const APP_VERSION = "20261230-back-button-1";
   const root = document.getElementById("app");
 
   // 모듈 분리 A1: 순수 포매팅/결과 헬퍼는 js/format.js 로 이동했습니다.
@@ -539,6 +539,14 @@
     emptyRecordStats,
     addMatchToStats,
     finalizeRecordStats,
+  });
+
+  const { opponentRows, suggestOpponents, mergeOpponents } = window.JJM.opponents.createOpponents({
+    getData: () => data,
+    normalizeOpponentDeckName,
+    matchupOpponentKey,
+    compactText: window.JJM.cardSearch.compactText,
+    initialsOf: window.JJM.cardSearch.initialsOf,
   });
 
   // 트랙 B: 덱 편집(draft) 로직은 js/deck.js 로 이동.
@@ -1413,21 +1421,6 @@
     return deckIds.slice(0, limit).map(getDeck).filter(Boolean);
   }
 
-  function recentOpponentOptions(limit = 6) {
-    const seen = new Set();
-    const opponents = [];
-    [...data.matches]
-      .sort((a, b) => `${b.date || ""}${b.createdAt || ""}`.localeCompare(`${a.date || ""}${a.createdAt || ""}`))
-      .forEach((match) => {
-        const opponent = normalizeOpponentDeckName(match.opponent);
-        const key = matchupOpponentKey(opponent);
-        if (!opponent || seen.has(key)) return;
-        seen.add(key);
-        opponents.push(opponent);
-      });
-    return opponents.slice(0, limit);
-  }
-
   function selectedAttr(value, expected) {
     return value === expected ? " selected" : "";
   }
@@ -1715,7 +1708,7 @@
       addMatchToStats(deckRow, match);
 
       const opponent = normalizeOpponentDeckName(match.opponent) || "상대 미기록";
-      const matchupKey = opponent.toLowerCase();
+      const matchupKey = matchupOpponentKey(opponent);
       if (!matchupRows.has(matchupKey)) matchupRows.set(matchupKey, { opponent, ...emptyRecordStats() });
       const matchupRow = matchupRows.get(matchupKey);
       addMatchToStats(matchupRow, match);
@@ -2602,6 +2595,7 @@
     renderDeckThumbSections,
     renderManualCardInput,
     renderDeckBuilder,
+    renderOpponentChips,
   } = window.JJM.viewsModals.createModalViews({
     getData: () => data,
     state,
@@ -2660,7 +2654,8 @@
     matchScoreValue,
     recentDeckOptions,
     recentMatchDefaults,
-    recentOpponentOptions,
+    opponentRows,
+    suggestOpponents,
     remoteCardImageUrl,
     renderCardDataNotice,
     renderCardFilterPanel,
@@ -2888,6 +2883,7 @@
     handleTournamentSubmit,
     handleDeckSubmit,
     handleTypeSubmit,
+    handleOpponentMergeSubmit,
   } = window.JJM.controller.createController({
     getData: () => data,
     state,
@@ -2972,6 +2968,7 @@
     openDailySharePanel,
     printDraftDeckRecipe,
     rememberMatchDefaults,
+    mergeOpponents,
     render,
     renderKeepingDeckScroll,
     renderKeepingRegionScroll,
@@ -3098,6 +3095,7 @@
     }
     if (event.target.id === "deck-import-form") handleDeckImportSubmit(event.target);
     if (event.target.id === "type-form") handleTypeSubmit(event.target);
+    if (event.target.id === "opponent-merge-form") handleOpponentMergeSubmit(event.target);
   });
 
   document.addEventListener("keydown", (event) => {
@@ -3151,7 +3149,20 @@
     commitDeckCardSearch(deckCardSearch);
   });
 
+  // 상대 이름 정리: 고른 이름 가운데 가장 많이 적은 이름을 채워 둔다. 직접 고쳐 적은 이름은 건드리지 않는다.
+  function fillMergeTarget(form) {
+    const target = form.elements.target;
+    if (target.value && target.value !== target.dataset.filled) return;
+    const chosen = [...form.querySelectorAll('[name="opponentKey"]:checked')].sort((a, b) => b.dataset.total - a.dataset.total);
+    target.value = target.dataset.filled = chosen[0]?.dataset.name || "";
+  }
+
   document.addEventListener("change", (event) => {
+    const opponentKey = event.target.closest('[name="opponentKey"]');
+    if (opponentKey) {
+      fillMergeTarget(opponentKey.form);
+      return;
+    }
     const matchFormat = event.target.closest('input[name="matchFormat"]');
     if (matchFormat) {
       syncMatchFormMode(matchFormat.closest("#match-form"));
@@ -3323,6 +3334,11 @@
     if (dailyShareDate) {
       state.shareDate = dailyShareDate.value || todayISO();
       render();
+      return;
+    }
+    const opponentInput = event.target.closest('#match-form [name="opponent"]');
+    if (opponentInput) {
+      opponentInput.form.querySelector("[data-opponent-chips]").innerHTML = renderOpponentChips(opponentInput.value);
       return;
     }
     // 유형(form) 텍스트 필터: 결과만 부분 갱신해 입력 포커스를 유지.

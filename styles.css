@@ -3566,8 +3566,49 @@ button:disabled {
   margin-top: -5px;
 }
 
+.quick-chip-row:empty {
+  display: none;
+}
+
 .field-chips {
   margin-top: 7px;
+}
+
+.opponent-name-list {
+  max-height: 44vh;
+  overflow-y: auto;
+  border: 1px solid rgba(119, 160, 201, 0.28);
+  border-radius: 4px;
+}
+
+.opponent-name-row {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+
+.opponent-name-row + .opponent-name-row {
+  border-top: 1px solid rgba(119, 160, 201, 0.16);
+}
+
+.opponent-name-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.opponent-name-row small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.opponent-name-row input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
 }
 
 .quick-fill-chip {

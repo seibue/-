@@ -346,7 +346,7 @@
     return { searchCards, formOptions, setGroups, costOptions, dpOptions, setLabel, resetSearchCache };
   }
 
-  const api = { createCardSearch, createDefaultCardFilters, toggleFilterValue, activeFilterCount };
+  const api = { createCardSearch, createDefaultCardFilters, toggleFilterValue, activeFilterCount, compactText: compact, initialsOf };
 
   if (typeof window !== "undefined") {
     window.JJM = window.JJM || {};

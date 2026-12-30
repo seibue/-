@@ -9,7 +9,7 @@
 **전적몬**은 디지몬 카드게임 전적·덱·대회를 기록하는 한국어 PWA 웹앱입니다.
 
 - 라이브 URL: <https://jeonjeokmon.vercel.app/>
-- 호스팅: Vercel (GitHub 연결 예정 — 현재는 수동 배포)
+- 호스팅: Vercel (GitHub `main` push 시 자동 배포)
 - 저장소: <https://github.com/seibue/DegiLog>
 
 ---
@@ -21,7 +21,7 @@ DegiLog/
 ├── index.html               # 진입점. <div id="app"> + js/* 와 app.js 를 defer 로드
 ├── app.js                   # 앱 코어 (~5,400줄, IIFE 단일 파일) — 상태/렌더/이벤트/데이터레이어
 ├── styles.css               # 전체 스타일 (다크 테마, CSS 변수 기반)
-├── sw.js                    # 서비스워커 (PWA 캐시) — CORE_ASSETS 에 js/* 전부 포함
+├── sw.js                    # 서비스워커 (PWA 캐시, 저장된 파일 먼저) — CORE_ASSETS 에 js/* 전부 포함
 ├── manifest.webmanifest     # PWA 메타
 ├── icon.svg                 # 앱 아이콘 원본. PNG 3종(icon-192, icon-d-cardback, icon-maskable)은 npm run images 로 생성
 ├── og-image.jpg             # 링크 미리보기 그림 (npm run images 로 생성)
@@ -45,6 +45,8 @@ DegiLog/
 │   ├── diagnostics.js       # 진단 기록/표시/저장 (createDiagnostics) — 가장 먼저 생성
 │   ├── deck-import.js        # 덱 텍스트/JSON 가져오기 파서 (createDeckImport)
 │   ├── stats.js             # 통계/매치업 계산 (createStats)
+│   ├── opponents.js         # 상대 이름 제안과 합치기 (createOpponents) — stats 직후 생성
+│   ├── dialog-history.js    # 뒤로 가기로 열린 창만 닫기 (createDialogHistory)
 │   ├── deck.js              # 덱 편집(draft) 로직 (createDeck)
 │   ├── cloud.js             # Supabase 클라우드 동기화 (createCloud)
 │   ├── calendar.js          # 대회일정 캘린더 (월간격자·구글캘린더·.ics)
@@ -93,8 +95,12 @@ DegiLog/
 
 버전이 연동된 위치:
 - `index.html` — `?v=` 쿼리스트링 (styles.css, **js/*.js**, app.js, manifest)
-- `app.js` — `const APP_VERSION = "..."` + `sw.js?v=...` (card-catalog.js, korean-card-effects.js 는 `js/card-data.js`가 이 값을 붙여 불러온다)
+- `app.js` — `const APP_VERSION = "..."` (card-catalog.js, korean-card-effects.js 는 `js/card-data.js`가 이 값을 붙여 불러온다)
 - `sw.js` — `const CACHE_NAME = "jeonjeokmon-shell-..."`
+
+서비스워커는 `?v=`가 붙은 파일을 서버에 묻지 않고 저장된 것으로 씁니다. **버전을 올리지 않고 배포하면 고친 파일이 사용자에게 가지 않습니다.**
+첫 문서(`/`)는 서버 것을 먼저 쓰고 1초 안에 오지 않으면 저장된 것으로 엽니다(`PAGE_WAIT_MS`). `CORE_ASSETS`를 하나라도 받지 못하면 새 버전을 설치하지 않습니다.
+미리보기 서버(8787)는 `no-store`로 보내 저장되지 않으므로 로컬에서는 고친 파일이 바로 보입니다. 배포 환경과 같은 동작은 `tests/e2e/service-worker.spec.js`가 확인합니다.
 
 **자동 갱신 명령:**
 ```powershell
@@ -161,6 +167,8 @@ const { addDraftCard, deckReadiness } = window.JJM.deck.createDeck({ state, getD
 | `diagnostics` | `createDiagnostics` + safeDiagnosticDetail | recordDiagnostic, diagnosticStatusInfo, downloadDiagnostics, clearDiagnostics |
 | `deck-import` | `createDeckImport` + apiCardType | parseDeckImportSource, enrichImportedDecks, normalizeImportedDeck |
 | `stats` | `createStats` | statsFromMatches, statsForDeck, deckMatchupRows, tournamentStageSummary … (13종) |
+| `opponents` | `createOpponents` | opponentRows(상대마다 한 줄), suggestOpponents(적던 글자, 개수), mergeOpponents(고른 이름, 새 이름) |
+| `dialog-history` | `createDialogHistory` | sync(render 끝에서 호출), handlePopState — 새 창을 만들면 `openCount`/`closeTopDialog`(app.js)가 그 창을 세는지 볼 것 |
 | `deck` | `createDeck` | addDraftCard, changeDraftCardCount, deckReadiness, cloneDeck … (9종) |
 | `cloud` | `createCloud` | initializeCloudAuth, saveCloudData, scheduleCloudSave, loginWithGoogle … |
 
@@ -274,8 +282,8 @@ GitHub에 올릴 파일: `index.html`, `app.js`, `js/`, `styles.css`, `card-cata
 
 ## 배포 흐름
 
-현재는 Vercel CLI 또는 Vercel 대시보드에서 수동 배포합니다.  
-GitHub 연결 후에는 `main` 브랜치 push → Vercel 자동 배포로 전환 예정.
+GitHub `main` 브랜치에 push 하면 Vercel이 자동으로 배포합니다. 로컬 브랜치는 `master`이므로 `git push origin master:main`을 씁니다.  
+개발할 때만 쓰는 파일(`tests/`, `tools/`, `extension/`, `CLAUDE.md` 등)은 `.vercelignore`로 배포에서 뺍니다.
 
 **api/ 폴더는 반드시 GitHub에 포함해야 합니다.**  
 `api/card-image.js`(카드 이미지 프록시)와 `api/korean-card.js`(한글 효과 크롤링)가 Vercel 서버리스 함수로 동작합니다.
@@ -317,6 +325,8 @@ GitHub 연결 후에는 `main` 브랜치 push → Vercel 자동 배포로 전환
 - 카드 미리보기 일러스트 갤러리 — `renderCardPreview()` 메인 이미지 좌우 스와이프(터치)/화살표/카운터(`previewActiveImage`, touchstart·touchend). 썸네일 스트립은 제거(스와이프로 대체), 이미지 높이 `min(52vh,420px)`로 제한. 기본 일러 + 일본 공식(digimoncard.com) 패럴렐 `_P1.._Pn` 을 런타임 탐색(`loadCardParallelImages`/`probeImageLoad`, `previewParallelCache`). 카드 이미지 전부 일본 공식 통일. 덱 구성·검색은 번호당 1장 유지
 - 대회일정 날짜 선택 시 일정 패널로 스크롤(`#calendar-day-panel` scrollIntoView) — 모바일에서 패널이 하단 네비에 가려 안 보이던 문제 해결
 - 덱 카드별 일러 선택 — 덱 수정 중 미리보기에서 스와이프로 패럴렐을 고르고, 저장본과 다른 일러일 때만 뜨는 "이 일러로 덱에 저장" 버튼으로 저장(`save-deck-card-art`, 덱 카드 `art` 필드 `""`/`_Pn`, `imageIndexToArt`/`imageIndexFromArt`). `deckCardImageSource`/`shareCardImageSources`가 `art` 반영 → 썸네일·공유 이미지·버전 스냅샷에 적용. `normalizeCards`(store.js)가 `art` 보존
+- **뒤로 가기** — 열린 창(모달, 카드 미리보기)만 위에서부터 닫힘. 적던 내용이 있으면 닫기 전에 물음(`closeTopDialog`, `dialogInput`)
+- **상대 이름** — 전적을 적을 때 예전 이름을 버튼으로 제안(초성 가능), 통계의 '상대 이름 정리'에서 다르게 적은 이름을 합침(되돌리기, 복구 지점). 띄어쓰기와 대소문자만 다른 이름은 합치지 않아도 한 상대로 셈(`matchupOpponentKey`)
 - 상단 ⚙ 설정 아이콘(설정 탭은 하단 네비에서 제거됨), X 문의 카드, PWA 설치 브라우저별 안내
 - 보안: Supabase RLS(`jeonjeokmon_user_data`·`tournament_events`), `vercel.json` 보안 헤더, LICENSE
 

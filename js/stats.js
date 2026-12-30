@@ -52,8 +52,9 @@
         .replace(/\s+/g, " ");
     }
 
+    // 띄어쓰기와 대소문자만 다른 이름은 같은 상대로 센다(블루 플레어, 블루플레어).
     function matchupOpponentKey(value) {
-      return normalizeOpponentDeckName(value).toLowerCase();
+      return String(value || "").replace(/\s+/g, "").toLowerCase();
     }
 
     function deckMatchupRows(deckId = "", limit = 12, sourceMatches = null) {
@@ -64,7 +65,7 @@
         if (deckId && match.deckId !== deckId) return;
         if (!match.deckId || !opponent) return;
 
-        const key = `${match.deckId}::${opponent.toLowerCase()}`;
+        const key = `${match.deckId}::${matchupOpponentKey(opponent)}`;
         if (!rows.has(key)) {
           rows.set(key, {
             deckId: match.deckId,
@@ -134,7 +135,7 @@
       matches.forEach((match) => {
         const opponent = normalizeOpponentDeckName(match.opponent);
         if (!opponent) return;
-        const key = opponent.toLowerCase();
+        const key = matchupOpponentKey(opponent);
         if (!rows.has(key)) rows.set(key, { opponent, ...emptyRecordStats() });
         addMatchToStats(rows.get(key), match);
       });

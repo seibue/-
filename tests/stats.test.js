@@ -51,10 +51,19 @@ test("statsForDeck: 해당 덱 매치만 집계", () => {
   assert.equal(api.summaryStats().total, 3);
 });
 
-test("normalizeOpponentDeckName / matchupOpponentKey: 공백 정리 + 소문자 키", () => {
+test("normalizeOpponentDeckName / matchupOpponentKey: 공백을 정리하고, 띄어쓰기와 대소문자는 따지지 않는다", () => {
   const api = makeApi();
   assert.equal(api.normalizeOpponentDeckName("  레드   하이브리드 "), "레드 하이브리드");
-  assert.equal(api.matchupOpponentKey("Red Hybrid"), "red hybrid");
+  assert.equal(api.matchupOpponentKey("Red Hybrid"), "redhybrid");
+  assert.equal(api.matchupOpponentKey("블루 플레어"), api.matchupOpponentKey("블루플레어"));
+});
+
+test("띄어쓰기만 다른 상대는 매치업, 메타, 최근 대전에서 한 상대로 센다", () => {
+  const matches = ["블루 플레어", "블루플레어", "로얄 나이츠"].map((opponent) => ({ deckId: "a", opponent, result: "win" }));
+  const api = makeApi({ matches, decks: [{ id: "a" }] });
+  assert.deepEqual(api.deckMatchupRows("a").map((row) => [row.opponent, row.total]), [["블루 플레어", 2], ["로얄 나이츠", 1]]);
+  assert.deepEqual(api.opponentMetaRows(matches).map((row) => row.total), [2, 1]);
+  assert.equal(api.matchesForMatchup("a", "블루플레어").length, 2);
 });
 
 test("deckMatchupRows: 덱x상대 조합별 행, total 내림차순 정렬", () => {

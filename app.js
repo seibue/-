@@ -2043,9 +2043,9 @@
     // 덱 수정 창은 카드를 넣고 뺄 때마다 다시 그리므로 처음 열 때 한 번만 적어 둔다.
     if (state.modal && !(state.modal === "deck" && lastRenderedDialog === "deck")) dialogInputAtOpen = dialogInput();
     lastRenderedDialog = openedDialog;
+    dialogHistory.sync();
   }
 
-    dialogHistory.sync();
   let pendingDeckScroll = null;
   let previewReturnScroll = null;
   // 카드번호 → 패럴렐(추가 일러스트) 이미지 URL 배열. 탐색이 끝난 카드만 저장(기본 일러는 제외).
@@ -3461,25 +3461,13 @@
 
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => {
-      const hadController = Boolean(navigator.serviceWorker.controller);
-      if (hadController) {
-        navigator.serviceWorker.addEventListener("controllerchange", notifyAppUpdateReady);
-      }
-      navigator.serviceWorker
-        .register(`sw.js?v=${APP_VERSION}`)
-        .then((registration) => {
-          if (registration.waiting && navigator.serviceWorker.controller) notifyAppUpdateReady();
-          registration.addEventListener("updatefound", () => {
-            const worker = registration.installing;
-            if (!worker) return;
-            worker.addEventListener("statechange", () => {
-              if (worker.state === "installed" && navigator.serviceWorker.controller) notifyAppUpdateReady();
-            });
-          });
-        })
-        .catch((error) => {
-          console.warn("Service worker registration failed", error);
-        });
+      // 새 서비스워커가 자기 버전을 알려 온다. 이 화면이 이미 그 버전이면 안내하지 않는다.
+      navigator.serviceWorker.addEventListener("message", (event) => {
+        if (event.data?.appVersion && event.data.appVersion !== APP_VERSION) notifyAppUpdateReady();
+      });
+      navigator.serviceWorker.register("sw.js").catch((error) => {
+        console.warn("Service worker registration failed", error);
+      });
     });
   }
 

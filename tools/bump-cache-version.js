@@ -57,7 +57,6 @@ updateFile("index.html", [
 // card-catalog.js 와 korean-card-effects.js 는 js/card-data.js 가 APP_VERSION 을 붙여 불러온다.
 updateFile("app.js", [
   [/const APP_VERSION = "[0-9A-Za-z._-]+";/g, `const APP_VERSION = "${version}";`],
-  [/sw\.js\?v=[0-9A-Za-z._-]+/g, `sw.js?v=${version}`],
 ]);
 
 updateFile("sw.js", [

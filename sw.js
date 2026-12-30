@@ -1,4 +1,4 @@
-const CACHE_NAME = "jeonjeokmon-shell-20261230-back-button-1";
+const CACHE_NAME = "jeonjeokmon-shell-20261230-cloud-merge-1";
 const VERSION = CACHE_NAME.replace("jeonjeokmon-shell-", "");
 // 앱이 열리는 데 필요한 파일. 하나라도 빠지면 통신이 끊겼을 때 앱이 열리지 않는다.
 const CORE_ASSETS = [
@@ -21,6 +21,7 @@ const CORE_ASSETS = [
   "/js/deck-import.js",
   "/js/stats.js",
   "/js/deck.js",
+  "/js/sync-merge.js",
   "/js/cloud.js",
   "/js/calendar.js",
   "/js/views-stats.js",

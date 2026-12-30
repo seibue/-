@@ -49,6 +49,7 @@ function makeEnv({ failSet = false, confirmAnswer = true } = {}) {
     updateAuthControls: () => (calls.authUpdates += 1),
     scheduleCloudSave: () => (calls.cloudSaves += 1),
     render: () => (calls.renders += 1),
+    syncMerge: require("../js/sync-merge.js"),
   });
 
   const restoreGlobals = () => {
@@ -57,6 +58,39 @@ function makeEnv({ failSet = false, confirmAnswer = true } = {}) {
   };
   return { P, state, calls, getData: () => data, storage: g.localStorage, restoreGlobals };
 }
+
+test("saveData: 클라우드와 맞춘 상태를 데이터와 한 번에 쓰고, 화면 데이터에는 섞지 않는다", () => {
+  const env = makeEnv();
+  try {
+    env.state.syncBase = { userId: "u1", marks: {} };
+    env.P.saveData();
+    const saved = JSON.parse(env.storage.getItem("test-storage"));
+    assert.deepEqual([saved.syncBase.userId, saved.decks[0].id], ["u1", "d1"]);
+    assert.equal("syncBase" in env.getData(), false);
+  } finally {
+    env.restoreGlobals();
+  }
+});
+
+test("restoreRecoveryPoint: 복구 지점에 없는 기록이 사라진다고 알린다", () => {
+  const env = makeEnv();
+  try {
+    env.P.saveRecoveryPoint();
+    env.getData().matches.push({ id: "m1" }, { id: "m2" });
+    let asked = "";
+    globalThis.confirm = (message) => ((asked = message), false);
+    env.P.restoreRecoveryPoint();
+    assert.match(asked, /복구 지점에 없는 기록\(전적 2건\)은 이 기기에서 사라집니다/);
+    env.state.authUser = { id: "u1" };
+    env.P.restoreRecoveryPoint();
+    assert.match(asked, /이 기기와 클라우드에서 사라집니다/);
+    env.getData().matches.length = 0;
+    env.P.restoreRecoveryPoint();
+    assert.doesNotMatch(asked, /사라집니다/);
+  } finally {
+    env.restoreGlobals();
+  }
+});
 
 test("saveData: localStorage 기록 + lastLocalSavedAt 갱신 + 클라우드 예약", () => {
   const env = makeEnv();

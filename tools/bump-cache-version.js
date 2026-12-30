@@ -39,6 +39,7 @@ updateFile("index.html", [
   [/js\/deck-import\.js\?v=[^"]+/g, `js/deck-import.js?v=${version}`],
   [/js\/stats\.js\?v=[^"]+/g, `js/stats.js?v=${version}`],
   [/js\/deck\.js\?v=[^"]+/g, `js/deck.js?v=${version}`],
+  [/js\/sync-merge\.js\?v=[^"]+/g, `js/sync-merge.js?v=${version}`],
   [/js\/cloud\.js\?v=[^"]+/g, `js/cloud.js?v=${version}`],
   [/js\/calendar\.js\?v=[^"]+/g, `js/calendar.js?v=${version}`],
   [/js\/views-stats\.js\?v=[^"]+/g, `js/views-stats.js?v=${version}`],

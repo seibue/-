@@ -238,6 +238,7 @@
           const restored = JSON.parse(String(reader.result || ""));
           const next = mergeData(restored);
           next.settings = { ...(next.settings || {}), lastRestoredAt: new Date().toISOString() };
+          saveRecoveryPoint(cloneDataSnapshot(), "백업 파일 불러오기 전");
           setData(next);
           saveData();
           state.selected.clear();

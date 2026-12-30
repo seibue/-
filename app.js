@@ -3,7 +3,7 @@
   const RECOVERY_KEY = "jeonjeokmon-recovery-point-v1";
   const DIAGNOSTIC_KEY = "jeonjeokmon-diagnostics-v1";
   const CARD_EFFECT_CACHE_KEY = "digimon-card-effect-cache-v5";
-  const APP_VERSION = "20261230-back-button-1";
+  const APP_VERSION = "20261230-cloud-merge-1";
   const root = document.getElementById("app");
 
   // 모듈 분리 A1: 순수 포매팅/결과 헬퍼는 js/format.js 로 이동했습니다.
@@ -206,6 +206,7 @@
     DECK_LIMITS,
   });
 
+  let savedSyncBase = null; // 클라우드와 마지막으로 맞춘 상태. loadData 가 채운다
   let data = loadData();
   const state = {
     tab: "home",
@@ -268,7 +269,7 @@
     cloudUpdatedAt: "",
     cloudError: "",
     cloudConflict: null,
-    suppressCloudSave: false,
+    syncBase: savedSyncBase,
     localSavedAt: data.settings?.lastLocalSavedAt || "",
     localSaveError: "",
     toasts: [],
@@ -344,6 +345,7 @@
   // (saveData 는 런타임에만 호출되므로 호출 시점엔 이미 존재).
   const {
     saveData,
+    writeLocalData,
     cloneDataSnapshot,
     loadRecoveryPoint,
     recoveryStatusInfo,
@@ -370,6 +372,7 @@
     updateAuthControls,
     scheduleCloudSave: () => scheduleCloudSave(),
     render,
+    syncMerge: window.JJM.syncMerge,
   });
 
   // 모듈 분리 A3: 공유 이미지(캔버스) 생성/다운로드는 js/share-image.js 로 이동.
@@ -579,7 +582,6 @@
   // cloudClient 는 app.js 보관 → get/set 으로 주입, data 재할당은 setData 로 처리.
   const {
     ensureCloudClient,
-    setDataFromCloud,
     scheduleCloudSave,
     saveCloudData,
     initializeCloudAuth,
@@ -587,13 +589,14 @@
     logoutGoogle,
     loadCloudNow,
     applyCloudConflictVersion,
-    keepLocalConflictVersion,
+    mergeCloudConflictVersion,
+    reconnectCloud,
   } = window.JJM.cloud.createCloud({
     SUPABASE_URL,
     SUPABASE_PUBLISHABLE_KEY,
     HAS_CLOUD_CONFIG,
     CLOUD_TABLE,
-    STORAGE_KEY,
+    APP_VERSION,
     getCloudClient: () => cloudClient,
     setCloudClient: (client) => {
       cloudClient = client;
@@ -605,11 +608,15 @@
     state,
     mergeData,
     createDefaultData,
+    createDemoData,
+    syncMerge: window.JJM.syncMerge,
+    writeLocalData,
+    saveRecoveryPoint,
     recordDiagnostic,
-    safeJsonSize,
     notifyToast,
     updateAuthControls,
     render,
+    renderUnlessEditing,
     dataSummary,
   });
 
@@ -838,7 +845,9 @@
       if (!raw) return createDemoData();
       const saved = JSON.parse(raw);
       if (!saved || typeof saved !== "object") return createDemoData();
-      return mergeData(saved);
+      const current = mergeData(saved);
+      savedSyncBase = window.JJM.syncMerge.readBase(saved, current, APP_VERSION);
+      return current;
     } catch (error) {
       return createDemoData();
     }
@@ -918,6 +927,13 @@
 
   // 카드 데이터가 도착하거나 실패하면 그 데이터를 쓰는 자리만 다시 그린다.
   // 화면 전체를 다시 그리면 그사이 입력하던 기록이 지워진다.
+  // 적는 중에 화면을 새로 그리면 적던 내용이 사라진다. 그때 바뀐 데이터는 다음에 그릴 때 보인다. 그렸으면 true.
+  function renderUnlessEditing() {
+    if (state.modal || state.previewCardNo || document.activeElement?.matches("input, textarea, select")) return false;
+    render();
+    return true;
+  }
+
   function refreshCardDataViews() {
     resetSearchCache();
     refreshFilterOptions();
@@ -1111,15 +1127,16 @@
 
   function renderCloudConflictBanner() {
     if (!state.cloudConflict) return "";
+    const { onlyHere, otherAccount } = state.cloudConflict;
     return `
       <section class="cloud-conflict-banner" role="status">
         <div>
-          <strong>다른 기기에 더 최근 데이터가 있습니다.</strong>
-          <span>클라우드 ${escapeHTML(dataSummary(state.cloudConflict.data))} · 이 기기 ${escapeHTML(dataSummary())}</span>
+          <strong>이 기기에만 있는 기록이 있습니다. (${escapeHTML(window.JJM.syncMerge.countText(onlyHere))})</strong>
+          <span>${otherAccount ? "다른 계정으로 쓰던 기록입니다. 지금 계정으로 옮기려면 합쳐 주세요." : "저장하지 못한 기록이면 합쳐 주세요. 다른 기기에서 지운 기록일 수도 있습니다."}</span>
         </div>
         <div class="cloud-conflict-actions">
-          <button class="control-button" type="button" data-action="use-cloud-version">클라우드 적용</button>
-          <button class="control-button active" type="button" data-action="keep-local-version">이 기기 유지</button>
+          <button class="control-button" type="button" data-action="use-cloud-version">클라우드만 쓰기</button>
+          <button class="control-button active" type="button" data-action="merge-cloud-version">합치기</button>
         </div>
       </section>
     `;
@@ -2934,7 +2951,7 @@
     catalogCardToDraft,
     cardNumberOverLimit,
     applyCloudConflictVersion,
-    keepLocalConflictVersion,
+    mergeCloudConflictVersion,
     loadCloudNow,
     loginWithGoogle,
     logoutGoogle,
@@ -3463,7 +3480,7 @@
 
   window.addEventListener("online", () => {
     recordDiagnostic("network-online", "Browser went online");
-    if (state.authUser) saveCloudData({ notify: true });
+    reconnectCloud();
     if (cardDataStatus() === "failed") loadCardData();
     if (state.tab === "settings") render();
   });

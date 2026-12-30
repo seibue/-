@@ -32,6 +32,7 @@
       updateAuthControls,
       scheduleCloudSave,
       render,
+      syncMerge: { marksOf, recordsMissingFrom, countText },
     } = deps;
 
     function saveData(options = {}) {
@@ -39,11 +40,19 @@
       const savedAt = new Date().toISOString();
       data.settings = { ...(data.settings || {}), lastLocalSavedAt: savedAt };
       state.localSavedAt = savedAt;
-      let savedLocally = false;
+      const savedLocally = writeLocalData();
+      updateAuthControls();
+      if (options.cloud !== false) scheduleCloudSave();
+      return savedLocally;
+    }
+
+    // 클라우드와 맞춘 상태(syncBase)는 데이터와 한 번에 쓴다. 따로 쓰면 한쪽만 남았을 때 기록을 지운 것으로 잘못 읽는다.
+    function writeLocalData() {
+      const data = getData();
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.syncBase ? { ...data, syncBase: state.syncBase } : data));
         state.localSaveError = "";
-        savedLocally = true;
+        return true;
       } catch (error) {
         console.error(error);
         recordDiagnostic("local-save-failed", error?.message || "localStorage setItem failed", {
@@ -54,10 +63,8 @@
           notifyToast("이 기기 저장 실패", "브라우저 저장 공간을 확인해 주세요. 클라우드 저장은 계속 시도합니다.", "danger", 0);
         }
         state.localSaveError = "이 기기 저장 실패";
+        return false;
       }
-      updateAuthControls();
-      if (options.cloud !== false) scheduleCloudSave();
-      return savedLocally;
     }
 
     function cloneDataSnapshot(source = getData()) {
@@ -105,8 +112,10 @@
         notifyToast("복구 지점 없음", "아직 저장된 복구 지점이 없습니다.", "info");
         return;
       }
-      if (!confirm(`${point.reason || "저장된"} 상태로 데이터를 되돌릴까요?\n\n현재 데이터는 새 복구 지점으로 보관됩니다.`)) return;
       const current = cloneDataSnapshot();
+      const missing = countText(recordsMissingFrom(marksOf(point.data), current));
+      const missingNote = missing ? `\n복구 지점에 없는 기록(${missing})은 ${state.authUser ? "이 기기와 클라우드에서" : "이 기기에서"} 사라집니다.` : "";
+      if (!confirm(`${point.reason || "저장된"} 상태로 데이터를 되돌릴까요?\n${missingNote}\n현재 데이터는 새 복구 지점으로 보관됩니다.`)) return;
       saveRecoveryPoint(current, "복구 적용 전");
       setData(cloneDataSnapshot(point.data));
       state.selected.clear();
@@ -140,6 +149,7 @@
 
     return {
       saveData,
+      writeLocalData,
       cloneDataSnapshot,
       loadRecoveryPoint,
       recoveryStatusInfo,

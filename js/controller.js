@@ -65,7 +65,7 @@
       catalogCardToDraft,
       cardNumberOverLimit,
       applyCloudConflictVersion,
-      keepLocalConflictVersion,
+      mergeCloudConflictVersion,
       loadCloudNow,
       loginWithGoogle,
       logoutGoogle,
@@ -246,8 +246,8 @@
           applyCloudConflictVersion();
           return;
         }
-        if (action === "keep-local-version") {
-          keepLocalConflictVersion();
+        if (action === "merge-cloud-version") {
+          mergeCloudConflictVersion();
           return;
         }
         if (action === "dismiss-toast") {

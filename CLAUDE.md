@@ -48,6 +48,7 @@ DegiLog/
 │   ├── opponents.js         # 상대 이름 제안과 합치기 (createOpponents) — stats 직후 생성
 │   ├── dialog-history.js    # 뒤로 가기로 열린 창만 닫기 (createDialogHistory)
 │   ├── deck.js              # 덱 편집(draft) 로직 (createDeck)
+│   ├── sync-merge.js        # 이 기기와 클라우드에서 따로 바뀐 기록을 합치는 규칙 (순수 함수), cloud·persistence에 주입
 │   ├── cloud.js             # Supabase 클라우드 동기화 (createCloud)
 │   ├── calendar.js          # 대회일정 캘린더 (월간격자·구글캘린더·.ics)
 │   ├── views-stats.js       # 통계 탭 뷰(렌더) 함수군 (createStatsViews) — views 분리 1호
@@ -170,7 +171,8 @@ const { addDraftCard, deckReadiness } = window.JJM.deck.createDeck({ state, getD
 | `opponents` | `createOpponents` | opponentRows(상대마다 한 줄), suggestOpponents(적던 글자, 개수), mergeOpponents(고른 이름, 새 이름) |
 | `dialog-history` | `createDialogHistory` | sync(render 끝에서 호출), handlePopState — 새 창을 만들면 `openCount`/`closeTopDialog`(app.js)가 그 창을 세는지 볼 것 |
 | `deck` | `createDeck` | addDraftCard, changeDraftCardCount, deckReadiness, cloneDeck … (9종) |
-| `cloud` | `createCloud` | initializeCloudAuth, saveCloudData, scheduleCloudSave, loginWithGoogle … |
+| `sync-merge` | 함수 직접 | planSync(맞춘 결과 또는 물어볼 기록), mergeChanges(기준, 이 기기, 클라우드), marksOf, readBase, countChanges, countText |
+| `cloud` | `createCloud` | initializeCloudAuth, saveCloudData, scheduleCloudSave, reconnectCloud, loginWithGoogle … |
 
 > ⚠️ 분리는 "함수 이동 + 동작 보존"이 원칙입니다. 로직 변경은 별도 커밋으로. 모듈 옮길 때 `node --check` + `npm test`로 회귀 확인 필수.
 
@@ -251,6 +253,18 @@ settings    설정        Supabase 동기화, PWA 설치, 백업/복원, 카드 
   createdAt, updatedAt
 }
 ```
+
+---
+
+### 클라우드 동기화 (기록을 잃지 않는 규칙)
+저장과 불러오기는 모두 `js/cloud.js`의 `syncWithCloud()`를 지나며, **어느 쪽도 통째로 덮어쓰지 않습니다.**
+- 마지막으로 맞춘 상태를 `state.syncBase`(`{ userId, version, updatedAt, marks, signedOut }`)에 둡니다. `marks`는 기록 id마다 내용을 줄인 값입니다. localStorage에는 `writeLocalData()`가 데이터와 **한 덩어리로** 씁니다(따로 쓰면 한쪽만 남았을 때 기록을 지운 것으로 잘못 읽음). 백업 파일과 클라우드에는 넣지 않습니다.
+- 기준 이후 한쪽에서만 바뀐 것은 그대로 반영하고, 양쪽에서 고친 기록은 `updatedAt`이 늦은 쪽을 남깁니다. 기록을 고치는 코드를 새로 만들면 `updatedAt`도 갱신할 것.
+- 기준이 없을 때(처음 로그인) 이 기기에 적은 기록은 더하고, 손대지 않은 샘플은 올리지 않습니다. 어느 쪽에서 지운 것인지 알 수 없거나 다른 계정에서 쓰던 기록이면 배너로 묻습니다(`state.cloudConflict`).
+- 로그아웃한 동안 지운 기록은 클라우드에서 지우지 않습니다(`signedOut`).
+- 저장은 `updated_at`이 읽은 때와 같을 때만 쓰고(`writeCloudRow`), 다르면 다시 읽어 합칩니다. `api/aegis-ingest.js`도 같은 행에 씁니다.
+- 앱 버전이 바뀌며 `store.js`의 정리 결과가 달라져도 `readBase`가 표시를 옮겨 적습니다.
+- 흐름은 `tests/cloud.test.js`와 `tests/e2e/cloud-sync.spec.js`(기기 두 대가 가짜 클라우드 하나를 같이 씀)가 확인합니다.
 
 ---
 

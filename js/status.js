@@ -99,7 +99,7 @@
       if (!state.authUser) return "로그인하면 클라우드 데이터 불러오기";
       if (state.cloudLoading) return "클라우드 데이터 불러오는 중";
       if (state.cloudSaving) return "클라우드 저장 중";
-      if (state.cloudConflict) return "다른 기기 변경 감지";
+      if (state.cloudConflict) return "합칠지 확인 필요";
       if (state.cloudError) return state.cloudError;
       return state.cloudStatus || "클라우드 저장 준비됨";
     }
